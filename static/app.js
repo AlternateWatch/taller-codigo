@@ -6329,10 +6329,9 @@ for paso, tema in enumerate(ruta, start=1):
     examState.currentIdx = idx;
     const item = examState.items[idx];
     if (state.activeLangId !== item.lang_id) {
-      await loadCourse(item.lang_id, item.id);
-    } else {
-      selectLesson(item.id);
+      await loadCourse(item.lang_id);
     }
+    selectLesson(item.id);
     setView("lesson");
     setExamHelpVisibility(true);
     renderExamBanner();
@@ -6415,8 +6414,8 @@ for paso, tema in enumerate(ruta, start=1):
   }
 
   async function startExam() {
-    await ensureGlobalIndex();
-    const pool = (state.globalIndex || []).filter((item) =>
+    const items = (await ensureCatalogIndex()) || [];
+    const pool = items.filter((item) =>
       examState.scope === "all" ? true : item.lang_id === examState.scope
     );
     if (!pool.length) {
