@@ -717,6 +717,7 @@ def _run_wpf(course, lesson, code: str, mode: str, is_sandbox: bool) -> dict:
         tests_code=lesson.get("tests_code", ""),
         datacontext_code=lesson.get("datacontext_code", ""),
         preview_code=lesson.get("preview_code", ""),
+        lesson_id=lesson.get("id", ""),
     )
 
 

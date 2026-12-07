@@ -642,25 +642,20 @@ def execute_wpf_in_sandbox(
     tests_code: str = "",
     datacontext_code: str = "",
     preview_code: str = "",
+    lesson_id: str = "",
 ) -> dict:
-    """Ejecuta una lección XAML o C# WPF y devuelve salida, árbol/símbolos, tests y PNG en base64."""
+    """Ejecuta una lección XAML o C# WPF y devuelve salida, árbol/símbolos, tests y vista previa."""
     if sys.platform != "win32":
-        return {
-            "stdout": "",
-            "stderr": "",
-            "duration_ms": 0,
-            "variables": [],
-            "error": {
-                "type": "EntornoNoSoportado",
-                "message": "WPF requiere Windows Desktop (.NET WindowsDesktop) y este servidor corre en Linux.",
-                "line": None,
-                "hint": "Puedes estudiar toda la teoría, el código XAML y las preguntas aquí, o ejecutar las vistas WPF en local en Windows.",
-            },
-            "files": {},
-            "file_statuses": {},
-            "tests": [],
-            "all_passed": False,
-        }
+        from courses.wpf_linux_runner import execute_wpf_linux
+        return execute_wpf_linux(
+            kind=kind,
+            code=code,
+            mode=mode,
+            lesson_id=lesson_id,
+            sandbox_files=sandbox_files,
+            sandbox_sqlite=sandbox_sqlite,
+            tests_code=tests_code,
+        )
     with tempfile.TemporaryDirectory(prefix="taller_wpf_") as tmpdir:
         tmp = Path(tmpdir)
         for fname, content in (sandbox_files or {}).items():
