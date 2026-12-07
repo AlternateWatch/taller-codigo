@@ -268,7 +268,18 @@ def main() -> int:
     total_fail = 0
 
     print("=== 1. Validación de cursos (starter falla + solución aprueba) ===")
-    p, f = run_course_suite(lang_ids, quick=args.quick)
+    mock_httpd = None
+    try:
+        mock_httpd = ThreadingHTTPServer(("127.0.0.1", server.PORT), server.CourseHandler)
+        threading.Thread(target=mock_httpd.serve_forever, daemon=True).start()
+    except OSError:
+        mock_httpd = None  # Ya hay un servidor escuchando en 8765
+    try:
+        p, f = run_course_suite(lang_ids, quick=args.quick)
+    finally:
+        if mock_httpd is not None:
+            mock_httpd.shutdown()
+            mock_httpd.server_close()
     total_pass += p
     total_fail += f
 

@@ -192,7 +192,7 @@ def compute_environment_health(force: bool = False) -> dict:
             "name": "Python 3",
             "ok": True,
             "version": sys.version.split()[0],
-            "detail": sys.executable,
+            "detail": "Python 3 listo" if PUBLIC_MODE else sys.executable,
         },
         {
             "id": "sqlite",
@@ -243,9 +243,9 @@ def compute_environment_health(force: bool = False) -> dict:
         "courses": len(catalog),
         "lessons": total_lessons,
         "checks": checks,
-        "progress_file": str(PROGRESS_FILE),
-        "progress_saved": PROGRESS_FILE.exists(),
-        "custom_exercises": len(_read_custom_exercises()),
+        "progress_file": "Navegador (localStorage)" if PUBLIC_MODE else str(PROGRESS_FILE),
+        "progress_saved": False if PUBLIC_MODE else PROGRESS_FILE.exists(),
+        "custom_exercises": 0 if PUBLIC_MODE else len(_read_custom_exercises()),
     }
     return dict(_HEALTH_CACHE)
 
@@ -1034,6 +1034,8 @@ class CourseHandler(BaseHTTPRequestHandler):
             return self._send_json(result)
 
         if path == "/api/mock/notas":
+            if not _allow_rate_limit(self._client_ip(), "mock", limit=40, window_s=60.0):
+                return self._send_json({"error": "Demasiadas peticiones. Espera unos segundos."}, status=HTTPStatus.TOO_MANY_REQUESTS)
             try:
                 body = self._read_json_body()
             except Exception:
@@ -1049,8 +1051,8 @@ class CourseHandler(BaseHTTPRequestHandler):
                 nuevo_id = (MOCK_NOTAS[-1]["id"] + 1) if MOCK_NOTAS else 1
                 nota = {
                     "id": nuevo_id,
-                    "titulo": str(body["titulo"]).strip(),
-                    "texto": str(body["texto"]).strip(),
+                    "titulo": str(body["titulo"]).strip()[:120],
+                    "texto": str(body["texto"]).strip()[:1000],
                 }
                 MOCK_NOTAS.append(nota)
                 if len(MOCK_NOTAS) > 50:
@@ -1064,6 +1066,8 @@ class CourseHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "notas": list(MOCK_NOTAS)})
 
         if path == "/api/sql-sandbox":
+            if not _allow_rate_limit(self._client_ip(), "sql", limit=40, window_s=60.0):
+                return self._send_json({"ok": False, "error": "Demasiadas consultas SQL. Espera unos segundos."}, status=HTTPStatus.TOO_MANY_REQUESTS)
             try:
                 body = self._read_json_body() or {}
             except Exception:
@@ -1118,6 +1122,11 @@ class CourseHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "item": entry, "items": items[:60]}, status=HTTPStatus.CREATED)
 
         if path == "/api/custom-exercises/run":
+            if not _allow_rate_limit(self._client_ip(), "exec", limit=25, window_s=60.0):
+                return self._send_json(
+                    {"error": "Demasiadas ejecuciones seguidas. Espera unos segundos."},
+                    status=HTTPStatus.TOO_MANY_REQUESTS,
+                )
             try:
                 body = self._read_json_body()
             except Exception:
@@ -1126,12 +1135,26 @@ class CourseHandler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "Cuerpo vacío"}, status=HTTPStatus.BAD_REQUEST)
             lang = str(body.get("language", "python")).strip().lower()
             code = str(body.get("code", ""))
-            checks = [str(c) for c in (body.get("checks") or []) if str(c).strip()]
+            checks = [str(c) for c in (body.get("checks") or []) if str(c).strip()][:8]
             course = get_course(lang)
             runner = RUNNERS.get(lang)
             if not course or not runner:
                 return self._send_json({"error": "Lenguaje no soportado"}, status=HTTPStatus.BAD_REQUEST)
-            res = runner(course, None, code, "run", True)
+            blocked_msg = _check_public_sandbox_code(lang, code)
+            if blocked_msg:
+                return self._send_json({
+                    "stdout": "",
+                    "stderr": "",
+                    "duration_ms": 0,
+                    "variables": [],
+                    "error": {"type": "SeguridadSandbox", "message": blocked_msg, "line": None, "hint": "Usa solo las bibliotecas permitidas."},
+                    "files": {},
+                    "file_statuses": {},
+                    "tests": [],
+                    "all_passed": False,
+                })
+            with EXEC_SEMAPHORE:
+                res = runner(course, None, code, "run", True)
             out_txt = res.get("stdout") or ""
             test_rows = []
             if res.get("error") is None and checks:
@@ -1212,6 +1235,11 @@ class CourseHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path.startswith("/api/custom-exercises/"):
+            if PUBLIC_MODE:
+                return self._send_json(
+                    {"error": "En el servidor público no se pueden borrar ejercicios del disco."},
+                    status=HTTPStatus.FORBIDDEN,
+                )
             ex_id = path.split("/api/custom-exercises/", 1)[1].strip("/")
             items = _read_custom_exercises()
             new_items = [x for x in items if x.get("id") != ex_id]
