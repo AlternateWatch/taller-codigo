@@ -6463,26 +6463,30 @@ for paso, tema in enumerate(ruta, start=1):
     el.examModalSub.textContent = `Sin pistas ni solución visible hasta entregar. Mejor marca: ${(state.examBest || 0).toFixed(1)}/10.`;
 
     const langBtns = [
-      { id: "all", label: "Mix de todos" },
-      ...state.languages.filter((l) => l.status === "available").map((l) => ({ id: l.id, label: l.name })),
+      { id: "all", label: "Mix de todos", color: "#2058EC" },
+      ...state.languages
+        .filter((l) => l.status === "available")
+        .map((l) => ({ id: l.id, label: l.name, color: l.theme?.primary || "#2058EC" })),
     ];
 
     el.examModalBody.innerHTML = `
       <div class="exam-setup-grid">
-        <div>
-          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">1. Lenguaje del examen</div>
+        <div class="exam-section">
+          <div class="exam-section-label">1. Lenguaje del examen</div>
           <div id="examScopeChoices" class="exam-choice-row"></div>
         </div>
-        <div>
-          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">2. Número de ejercicios</div>
-          <div id="examCountChoices" class="exam-choice-row"></div>
+        <div class="exam-row-split">
+          <div class="exam-section">
+            <div class="exam-section-label">2. Número de ejercicios</div>
+            <div id="examCountChoices" class="exam-choice-row"></div>
+          </div>
+          <div class="exam-section">
+            <div class="exam-section-label">3. Tiempo límite</div>
+            <div id="examTimeChoices" class="exam-choice-row"></div>
+          </div>
         </div>
-        <div>
-          <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">3. Tiempo límite</div>
-          <div id="examTimeChoices" class="exam-choice-row"></div>
-        </div>
-        <div class="as-actions-row" style="margin-top:6px">
-          <button id="examStartNowBtn" class="btn-grade" type="button">Comenzar examen</button>
+        <div class="exam-footer-actions">
+          <button id="examStartNowBtn" class="btn-grade exam-start-cta" type="button">Comenzar examen</button>
           ${examState.active ? '<button id="examResumeBtn" class="secondary-btn" type="button">Volver al examen en curso</button>' : ""}
         </div>
       </div>
@@ -6492,8 +6496,8 @@ for paso, tema in enumerate(ruta, start=1):
     langBtns.forEach((b) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `qq-scope-btn${examState.scope === b.id ? " is-active" : ""}`;
-      btn.textContent = b.label;
+      btn.className = `exam-choice-btn${examState.scope === b.id ? " is-active" : ""}`;
+      btn.innerHTML = `<span class="exam-choice-dot" style="background:${escapeHtml(b.color)}"></span><span>${escapeHtml(b.label)}</span>`;
       btn.addEventListener("click", () => {
         examState.scope = b.id;
         openExamModal();
@@ -6505,7 +6509,7 @@ for paso, tema in enumerate(ruta, start=1):
     [3, 5].forEach((n) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `qq-scope-btn${examState.count === n ? " is-active" : ""}`;
+      btn.className = `exam-choice-btn${examState.count === n ? " is-active" : ""}`;
       btn.textContent = `${n} ejercicios`;
       btn.addEventListener("click", () => {
         examState.count = n;
@@ -6518,7 +6522,7 @@ for paso, tema in enumerate(ruta, start=1):
     [10, 15, 25, 30].forEach((m) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `qq-scope-btn${examState.minutes === m ? " is-active" : ""}`;
+      btn.className = `exam-choice-btn${examState.minutes === m ? " is-active" : ""}`;
       btn.textContent = `${m} min`;
       btn.addEventListener("click", () => {
         examState.minutes = m;
