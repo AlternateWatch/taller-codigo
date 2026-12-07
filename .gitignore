@@ -1,0 +1,18 @@
+# Datos locales y secretos (NUNCA subir API Keys ni progreso personal)
+data/
+.env
+.env.*
+
+# Cachés de compilación y runners locales
+.csharp_runner/
+.vb_runner/
+.wpf_runner/
+.kotlin_cache/
+.kotlin_libs/
+
+# Python / OS
+__pycache__/
+*.py[cod]
+*.tmp
+.DS_Store
+Thumbs.db
