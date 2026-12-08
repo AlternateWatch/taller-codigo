@@ -1014,6 +1014,274 @@ check("LblCuota usa StringFormat con N2, € y ConverterCulture=es-ES",
 '''
     },
     {
+        "id": "wpf-06b-maestro-detalle-combobox",
+        "index": 10,
+        "module": "Data Binding",
+        "level": "Intermedio",
+        "duration": "10 min",
+        "kind": "xaml",
+        "syntax": "xaml",
+        "filename": "MaestroDetalle.xaml",
+        "title": "Maestro-detalle, DisplayMemberPath y ComboBox enlazado",
+        "summary": "Conecta una lista con una ficha editable mediante SelectedItem y enlaza opciones fijas en un ComboBox sin escribir C#.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "En un ListBox con ItemsSource nunca mezcles Items.Add(...) (lanza InvalidOperationException). Si solo quieres mostrar una propiedad sin plantilla usa DisplayMemberPath=\"Nombre\" (sin él, WPF llama a ToString() y muestra el nombre de la clase; además DisplayMemberPath e ItemTemplate son incompatibles entre sí)."
+            },
+            {
+                "type": "code",
+                "title": "Ficha maestro-detalle enlazada a SelectedItem + ComboBox",
+                "code": r'''<Grid x:Name="RaizLudoteca">
+  <ListBox x:Name="LstJuegos"
+           ItemsSource="{Binding Juegos}"
+           DisplayMemberPath="Nombre"/>
+
+  <!-- La ficha hereda como DataContext el objeto elegido (SelectedItem) -->
+  <Border x:Name="PanelFicha"
+          DataContext="{Binding ElementName=LstJuegos, Path=SelectedItem}">
+    <StackPanel>
+      <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}"/>
+      <!-- ItemsSource = opciones fijas; SelectedItem = propiedad del objeto (TwoWay por defecto) -->
+      <ComboBox ItemsSource="{Binding ElementName=RaizLudoteca, Path=DataContext.Categorias}"
+                SelectedItem="{Binding Categoria}"/>
+    </StackPanel>
+  </Border>
+</Grid>'''
+            },
+            {
+                "type": "callout",
+                "variant": "warn",
+                "title": "Trampas de examen: SelectedItem, as y ComboBox",
+                "text": "Sin selección, SelectedIndex vale -1 (RemoveAt(-1) lanza ArgumentOutOfRangeException) y SelectedItem vale null (en C# conviértelo con Juego? j = lst.SelectedItem as Juego;). En un ComboBox, el valor de la propiedad debe coincidir exactamente con una opción (mayúsculas incluidas) y evita conversores con cast directo (int)value porque sin selección reciben cadena vacía."
+            }
+        ],
+        "quiz": {
+            "question": "¿Qué ocurre si un ListBox tiene asignado ItemsSource y en C# llamas a lstJuegos.Items.Add(nuevoJuego)?",
+            "options": [
+                "Lanza System.InvalidOperationException porque no se puede usar Items mientras ItemsSource esté en uso",
+                "Se añade a la lista visual y también a la colección automáticamente",
+                "Se ignora silenciosamente y aparece Error 40 en Salida",
+                "Solo funciona si DisplayMemberPath está vacío"
+            ],
+            "answer": 0,
+            "explanation": "Items e ItemsSource son excluyentes: cuando usas ItemsSource, las altas y bajas siempre se hacen sobre la colección (ObservableCollection<T>), nunca sobre control.Items."
+        },
+        "task": "Construye una pantalla maestro-detalle de ludoteca: un ListBox con DisplayMemberPath=\"Nombre\", un Border de ficha cuyo DataContext sea el SelectedItem de la lista, un TextBox para Nombre y un ComboBox enlazado a Categorias y a la propiedad Categoria.",
+        "requirements": [
+            "ListBox x:Name=\"LstJuegos\" con ItemsSource=\"{Binding Juegos}\" y DisplayMemberPath=\"Nombre\".",
+            "Border x:Name=\"PanelFicha\" con DataContext=\"{Binding ElementName=LstJuegos, Path=SelectedItem}\".",
+            "TextBox x:Name=\"TxtNombreJuego\" dentro de PanelFicha enlazado a Nombre con UpdateSourceTrigger=PropertyChanged.",
+            "ComboBox x:Name=\"CmbCategoria\" dentro de PanelFicha con ItemsSource enlazado a DataContext.Categorias de RaizLudoteca y SelectedItem=\"{Binding Categoria}\"."
+        ],
+        "hints": [
+            "Pon DataContext=\"{Binding ElementName=LstJuegos, Path=SelectedItem}\" en el Border PanelFicha.",
+            "En CmbCategoria usa ItemsSource=\"{Binding ElementName=RaizLudoteca, Path=DataContext.Categorias}\" y SelectedItem=\"{Binding Categoria}\"."
+        ],
+        "datacontext_code": r'''
+object dataContext = new
+{
+    Categorias = new[] { "Cartas", "Cooperativo", "Estrategia", "Familiar", "Party" },
+    Juegos = new[]
+    {
+        new { Nombre = "Reinos de Arena", Categoria = "Estrategia" },
+        new { Nombre = "Faro en la Niebla", Categoria = "Cooperativo" },
+        new { Nombre = "Palabra Rápida", Categoria = "Party" }
+    }
+};
+''',
+        "starter_code": r'''<Grid x:Name="RaizLudoteca" Background="#F8FAFC" Margin="10">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*"/>
+    <ColumnDefinition Width="1.2*"/>
+  </Grid.ColumnDefinitions>
+
+  <ListBox x:Name="LstJuegos" Grid.Column="0" Margin="0,0,12,0"/>
+
+  <Border x:Name="PanelFicha" Grid.Column="1" Background="White" Padding="16" CornerRadius="10" BorderBrush="#CBD5E1" BorderThickness="1">
+    <StackPanel>
+      <TextBlock Text="Ficha del juego" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+      <TextBox x:Name="TxtNombreJuego" Padding="6" Margin="0,0,0,10"/>
+      <ComboBox x:Name="CmbCategoria" Padding="6"/>
+    </StackPanel>
+  </Border>
+</Grid>''',
+        "solution": r'''<Grid x:Name="RaizLudoteca" Background="#F8FAFC" Margin="10">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*"/>
+    <ColumnDefinition Width="1.2*"/>
+  </Grid.ColumnDefinitions>
+
+  <ListBox x:Name="LstJuegos" Grid.Column="0" Margin="0,0,12,0"
+           ItemsSource="{Binding Juegos}" DisplayMemberPath="Nombre"/>
+
+  <Border x:Name="PanelFicha" Grid.Column="1" Background="White" Padding="16" CornerRadius="10" BorderBrush="#CBD5E1" BorderThickness="1"
+          DataContext="{Binding ElementName=LstJuegos, Path=SelectedItem}">
+    <StackPanel>
+      <TextBlock Text="Ficha del juego" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+      <TextBox x:Name="TxtNombreJuego" Text="{Binding Nombre, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="0,0,0,10"/>
+      <ComboBox x:Name="CmbCategoria"
+                ItemsSource="{Binding ElementName=RaizLudoteca, Path=DataContext.Categorias}"
+                SelectedItem="{Binding Categoria, Mode=OneWay}" Padding="6"/>
+    </StackPanel>
+  </Border>
+</Grid>''',
+        "tests_code": r'''
+var lst = _WpfHelpers.FindByName<ListBox>(root, "LstJuegos");
+var bSrc = lst != null ? BindingOperations.GetBinding(lst, ItemsControl.ItemsSourceProperty) : null;
+check("LstJuegos enlazado a {Binding Juegos} con DisplayMemberPath='Nombre'",
+    lst != null && bSrc?.Path?.Path == "Juegos" && lst.DisplayMemberPath == "Nombre" && lst.Items.Count == 3,
+    "Añade ItemsSource=\"{Binding Juegos}\" DisplayMemberPath=\"Nombre\" en LstJuegos.");
+
+var ficha = _WpfHelpers.FindByName<Border>(root, "PanelFicha");
+var bDc = ficha != null ? BindingOperations.GetBinding(ficha, FrameworkElement.DataContextProperty) : null;
+check("PanelFicha enlaza su DataContext a LstJuegos.SelectedItem",
+    bDc != null && bDc.ElementName == "LstJuegos" && bDc.Path?.Path == "SelectedItem",
+    "Añade DataContext=\"{Binding ElementName=LstJuegos, Path=SelectedItem}\" en PanelFicha.");
+
+var txt = _WpfHelpers.FindByName<TextBox>(root, "TxtNombreJuego");
+var bTxt = txt != null ? BindingOperations.GetBinding(txt, TextBox.TextProperty) : null;
+check("TxtNombreJuego enlazado a Nombre con UpdateSourceTrigger=PropertyChanged",
+    bTxt != null && bTxt.Path?.Path == "Nombre" && bTxt.UpdateSourceTrigger == UpdateSourceTrigger.PropertyChanged,
+    "Enlaza TxtNombreJuego a Nombre con UpdateSourceTrigger=PropertyChanged.");
+
+var cmb = _WpfHelpers.FindByName<ComboBox>(root, "CmbCategoria");
+var bCmbSrc = cmb != null ? BindingOperations.GetBinding(cmb, ItemsControl.ItemsSourceProperty) : null;
+var bCmbSel = cmb != null ? BindingOperations.GetBinding(cmb, System.Windows.Controls.Primitives.Selector.SelectedItemProperty) : null;
+check("CmbCategoria enlaza ItemsSource a Categorias y SelectedItem a Categoria",
+    bCmbSrc != null && (bCmbSrc.Path?.Path ?? "").Contains("Categorias") && bCmbSel?.Path?.Path == "Categoria",
+    "Enlaza ItemsSource a DataContext.Categorias de RaizLudoteca y SelectedItem=\"{Binding Categoria}\".");
+'''
+    },
+    {
+        "id": "wpf-06c-itemscontrol-tarjetas",
+        "index": 11,
+        "module": "Data Binding",
+        "level": "Intermedio",
+        "duration": "9 min",
+        "kind": "xaml",
+        "syntax": "xaml",
+        "filename": "EstanteriaTarjetas.xaml",
+        "title": "ItemsControl, ItemsPanel con WrapPanel y ScrollViewer",
+        "summary": "Crea una estantería de tarjetas adaptable cambiando el panel interno de ItemsControl y añadiendo scroll vertical.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "ItemsControl es el control de lista más ligero: tiene ItemsSource e ItemTemplate, pero NO tiene selección (SelectedItem da error CS1061) ni barra de desplazamiento propia. Por eso es perfecto para pintar estanterías de tarjetas sin el recuadro azul de selección de un ListBox."
+            },
+            {
+                "type": "code",
+                "title": "Estantería con ScrollViewer + ItemsControl + WrapPanel",
+                "code": r'''<ScrollViewer VerticalScrollBarVisibility="Auto">
+  <ItemsControl x:Name="IcJuegos" ItemsSource="{Binding Juegos}">
+    <!-- Cambiar el StackPanel interno por un WrapPanel -->
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel/>
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <Border Width="180" Margin="6" Padding="12" CornerRadius="8" Background="White">
+          <StackPanel>
+            <TextBlock Text="{Binding Nombre}" FontWeight="Bold"/>
+            <TextBlock Text="{Binding Categoria}" Foreground="#64748B"/>
+            <Button Content="Ver ficha" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</ScrollViewer>'''
+            },
+            {
+                "type": "callout",
+                "variant": "tip",
+                "title": "Por qué NO tocar HorizontalScrollBarVisibility y cómo funciona sender.DataContext",
+                "text": "Si activas HorizontalScrollBarVisibility=\"Auto\", el WrapPanel cree que tiene ancho infinito y coloca todas las tarjetas en una sola fila sin saltar de línea. Además, si pones un botón dentro del DataTemplate, un único handler en C# sabe qué tarjeta se pulsó leyendo ((Button)sender).DataContext."
+            }
+        ],
+        "quiz": {
+            "question": "¿Qué ocurre si envuelves un ItemsControl con WrapPanel en un ScrollViewer y le pones HorizontalScrollBarVisibility=\"Auto\"?",
+            "options": [
+                "Las tarjetas se colocan todas en una única fila horizontal sin saltar a la línea siguiente",
+                "El WrapPanel reparte las tarjetas en 3 columnas automáticamente",
+                "El programa lanza InvalidOperationException al arrancar",
+                "Desaparece la barra vertical"
+            ],
+            "answer": 0,
+            "explanation": "Al permitir scroll horizontal, el ScrollViewer ofrece ancho infinito al WrapPanel, por lo que nunca necesita saltar de línea. Deja la barra horizontal sin tocar y usa solo VerticalScrollBarVisibility=\"Auto\"."
+        },
+        "task": "Diseña una estantería de tarjetas dentro de un ScrollViewer con VerticalScrollBarVisibility=\"Auto\", un ItemsControl x:Name=\"IcJuegos\" enlazado a Juegos, un ItemsPanel con WrapPanel y un DataTemplate con Nombre, Categoria y un Button.",
+        "requirements": [
+            "ScrollViewer como contenedor con VerticalScrollBarVisibility=\"Auto\" (sin HorizontalScrollBarVisibility=\"Auto\").",
+            "ItemsControl x:Name=\"IcJuegos\" con ItemsSource=\"{Binding Juegos}\".",
+            "Define <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>.",
+            "Define <ItemsControl.ItemTemplate><DataTemplate> mostrando Nombre, Categoria y un Button."
+        ],
+        "hints": [
+            "Envuelve el ItemsControl en <ScrollViewer VerticalScrollBarVisibility=\"Auto\">...</ScrollViewer>.",
+            "Añade <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel> dentro de IcJuegos."
+        ],
+        "datacontext_code": r'''
+object dataContext = new
+{
+    Juegos = new[]
+    {
+        new { Nombre = "Reinos de Arena", Categoria = "Estrategia" },
+        new { Nombre = "Faro en la Niebla", Categoria = "Cooperativo" },
+        new { Nombre = "Palabra Rápida", Categoria = "Party" }
+    }
+};
+''',
+        "starter_code": r'''<ScrollViewer>
+  <ItemsControl x:Name="IcJuegos">
+    <!-- TODO: añade ItemsSource, ItemsPanel con WrapPanel e ItemTemplate -->
+  </ItemsControl>
+</ScrollViewer>''',
+        "solution": r'''<ScrollViewer VerticalScrollBarVisibility="Auto" Background="#F1F5F9" Padding="8">
+  <ItemsControl x:Name="IcJuegos" ItemsSource="{Binding Juegos}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <WrapPanel/>
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <Border Width="180" Margin="6" Padding="12" CornerRadius="10" Background="White" BorderBrush="#CBD5E1" BorderThickness="1">
+          <StackPanel>
+            <TextBlock Text="{Binding Nombre}" FontWeight="Bold" FontSize="14"/>
+            <TextBlock Text="{Binding Categoria}" Foreground="#64748B" Margin="0,2,0,8"/>
+            <Button Content="Ver ficha" Padding="8,4"/>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</ScrollViewer>''',
+        "tests_code": r'''
+var sv = root as ScrollViewer ?? _WpfHelpers.FindAll<ScrollViewer>(root).FirstOrDefault();
+check("Envuelto en ScrollViewer con VerticalScrollBarVisibility=Auto y sin scroll horizontal Auto",
+    sv != null && sv.VerticalScrollBarVisibility == ScrollBarVisibility.Auto && sv.HorizontalScrollBarVisibility != ScrollBarVisibility.Auto,
+    "Usa <ScrollViewer VerticalScrollBarVisibility=\"Auto\"> sin activar HorizontalScrollBarVisibility=\"Auto\".");
+
+var ic = _WpfHelpers.FindByName<ItemsControl>(root, "IcJuegos");
+var bSrc = ic != null ? BindingOperations.GetBinding(ic, ItemsControl.ItemsSourceProperty) : null;
+check("ItemsControl IcJuegos enlazado a {Binding Juegos} cargando los 3 juegos",
+    ic != null && bSrc?.Path?.Path == "Juegos" && ic.Items.Count == 3,
+    "Añade ItemsSource=\"{Binding Juegos}\" a IcJuegos.");
+
+check("Define ItemsPanel con WrapPanel (ItemsPanelTemplate)",
+    ic?.ItemsPanel != null && ic.ItemsPanel.LoadContent() is WrapPanel,
+    "Añade <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>.");
+
+check("Define ItemTemplate (DataTemplate) para pintar las tarjetas",
+    ic?.ItemTemplate != null,
+    "Añade <ItemsControl.ItemTemplate><DataTemplate>...</DataTemplate></ItemsControl.ItemTemplate>.");
+'''
+    },
+    {
         "id": "wpf-09-converter",
         "index": 9,
         "module": "Data Binding",

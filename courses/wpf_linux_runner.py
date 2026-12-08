@@ -562,6 +562,34 @@ def _grade_xaml_lesson(lesson_id: str, root: ET.Element, raw_code: str) -> list[
         blq = _attr(lq, "Text") if lq is not None else ""
         check("LblCuota usa StringFormat con {}, N2, € y ConverterCulture=es-ES", "Cuota" in blq and "StringFormat" in blq and "{}" in blq and "N2" in blq and "€" in blq and "ConverterCulture=es-ES" in blq.replace(" ", ""), "Usa StringFormat='{}{0:N2} € al mes' y ConverterCulture=es-ES en LblCuota.")
 
+    elif lesson_id == "wpf-06b-maestro-detalle-combobox":
+        lst = _find_by_name(root, "LstJuegos")
+        b_src = _attr(lst, "ItemsSource") if lst is not None else ""
+        check("LstJuegos enlazado a {Binding Juegos} con DisplayMemberPath='Nombre'", lst is not None and "Juegos" in b_src and _attr(lst, "DisplayMemberPath") == "Nombre", 'Añade ItemsSource="{Binding Juegos}" DisplayMemberPath="Nombre" en LstJuegos.')
+        ficha = _find_by_name(root, "PanelFicha")
+        b_dc = _attr(ficha, "DataContext") if ficha is not None else ""
+        check("PanelFicha enlaza su DataContext a LstJuegos.SelectedItem", "ElementName=LstJuegos" in b_dc.replace(" ", "") and "SelectedItem" in b_dc, 'Añade DataContext="{Binding ElementName=LstJuegos, Path=SelectedItem}" en PanelFicha.')
+        txt = _find_by_name(root, "TxtNombreJuego")
+        b_txt = _attr(txt, "Text") if txt is not None else ""
+        check("TxtNombreJuego enlazado a Nombre con UpdateSourceTrigger=PropertyChanged", "Nombre" in b_txt and "PropertyChanged" in b_txt, 'Enlaza TxtNombreJuego a Nombre con UpdateSourceTrigger=PropertyChanged.')
+        cmb = _find_by_name(root, "CmbCategoria")
+        c_src = _attr(cmb, "ItemsSource") if cmb is not None else ""
+        c_sel = _attr(cmb, "SelectedItem") if cmb is not None else ""
+        check("CmbCategoria enlaza ItemsSource a Categorias y SelectedItem a Categoria", "Categorias" in c_src and "Categoria" in c_sel, 'Enlaza ItemsSource a DataContext.Categorias y SelectedItem="{Binding Categoria}".')
+
+    elif lesson_id == "wpf-06c-itemscontrol-tarjetas":
+        sv = root if _local_tag(root.tag) == "ScrollViewer" else next((e for e, t in controls if t == "ScrollViewer"), None)
+        check("Envuelto en ScrollViewer con VerticalScrollBarVisibility=Auto y sin scroll horizontal Auto", sv is not None and _attr(sv, "VerticalScrollBarVisibility").lower() == "auto" and _attr(sv, "HorizontalScrollBarVisibility").lower() != "auto", 'Usa <ScrollViewer VerticalScrollBarVisibility="Auto">.')
+        ic = _find_by_name(root, "IcJuegos")
+        ic_src = _attr(ic, "ItemsSource") if ic is not None else ""
+        check("ItemsControl IcJuegos enlazado a {Binding Juegos}", ic is not None and "Juegos" in ic_src, 'Añade ItemsSource="{Binding Juegos}" a IcJuegos.')
+        has_wp = any(_local_tag(e.tag) == "WrapPanel" for e in (ic.iter() if ic is not None else []))
+        has_ipt = any(_local_tag(e.tag) == "ItemsPanelTemplate" for e in (ic.iter() if ic is not None else []))
+        check("Define ItemsPanel con WrapPanel (ItemsPanelTemplate)", has_wp and has_ipt, "Añade <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>.")
+        dt = next((e for e in (ic.iter() if ic is not None else []) if _local_tag(e.tag) == "DataTemplate"), None)
+        dt_xml = ET.tostring(dt, encoding="unicode") if dt is not None else ""
+        check("Define ItemTemplate (DataTemplate) con Nombre, Categoria y Button", dt is not None and "Nombre" in dt_xml and "Categoria" in dt_xml and "Button" in dt_xml, "Añade DataTemplate mostrando Nombre, Categoria y un Button.")
+
     elif lesson_id == "wpf-13-datagrid":
         dg = _find_by_name(root, "GridLibros")
         src = _attr(dg, "ItemsSource") if dg is not None else ""
