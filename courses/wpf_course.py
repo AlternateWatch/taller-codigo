@@ -906,6 +906,114 @@ if (chk != null && btn != null)
 '''
     },
     {
+        "id": "wpf-08b-trampas-stringformat-culture",
+        "index": 9,
+        "module": "Data Binding",
+        "level": "Intermedio",
+        "duration": "9 min",
+        "kind": "xaml",
+        "syntax": "xaml",
+        "filename": "CarneSocio.xaml",
+        "title": "Path multinivel, StringFormat y ConverterCulture=es-ES",
+        "summary": "Domina Path anidado (Text.Length), propiedades públicas frente a campos, LostFocus en decimales y las 3 trampas de StringFormat.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "Un binding siempre se escribe en el control destino y puede bajar varios niveles en Path (por ejemplo ElementName=TxtNombre, Path=Text.Length para contar caracteres sin escribir C#). Cuando el origen es una clase modelo en DataContext (como Socio), WPF solo puede enlazar propiedades públicas con { get; set; }: un campo público como public int Edad; provoca que el binding no lo encuentre."
+            },
+            {
+                "type": "code",
+                "title": "Las 3 trampas de StringFormat y los formatos más usados",
+                "code": r'''<!-- Formatos habituales: {0:N2} (34,50), {0:N0} (1.251), {0:dd/MM/yyyy}, {0:HH:mm} -->
+
+<!-- Trampa 1: {} delante cuando el formato empieza por { -->
+<!-- Trampa 2: ConverterCulture=es-ES en TextBlock Y en TextBox (si no, 40,25 se guarda como 4025) -->
+<!-- Trampa 3: En cajas decimales deja UpdateSourceTrigger=LostFocus (con PropertyChanged desaparece la coma) -->
+<TextBox Text="{Binding Cuota, ConverterCulture=es-ES}"/>
+<TextBlock Text="{Binding Cuota, StringFormat='{}{0:N2} € al mes', ConverterCulture=es-ES}"/>
+
+<!-- Contador de caracteres con Path multinivel -->
+<TextBox x:Name="TxtNombre" Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Text="{Binding ElementName=TxtNombre, Path=Text.Length}"/>'''
+            },
+            {
+                "type": "callout",
+                "variant": "warn",
+                "title": "Regla de oro: decimales en LostFocus y cultura es-ES",
+                "text": "En TextBox de texto normal usa UpdateSourceTrigger=PropertyChanged para vista previa en vivo. En TextBox de números decimales (Cuota, Precio) déjalo en LostFocus (el valor por defecto) y añade siempre ConverterCulture=es-ES para que la coma decimal española funcione."
+            }
+        ],
+        "quiz": {
+            "question": "¿Por qué en un TextBox enlazado a un decimal conviene dejar UpdateSourceTrigger en LostFocus y añadir ConverterCulture=es-ES?",
+            "options": [
+                "Porque con PropertyChanged desaparece la coma decimal al teclear y sin es-ES escribir '40,25' se interpreta como 4025",
+                "Porque LostFocus es obligatorio para que compile el XAML",
+                "Porque TextBox usa Mode=OneWay por defecto",
+                "Porque StringFormat no funciona con decimales"
+            ],
+            "answer": 0,
+            "explanation": "Al escribir '40,' tecla a tecla con PropertyChanged, WPF reparsea el número y borra la coma; y sin ConverterCulture=es-ES la cultura invariante (en-US) interpreta la coma como separador de miles (4025)."
+        },
+        "task": "Completa la ficha del socio aplicando Path multinivel (Text.Length), UpdateSourceTrigger adecuado para texto vs decimales, StringFormat con {} delante y ConverterCulture=es-ES.",
+        "requirements": [
+            "TextBox x:Name=\"TxtNombre\" enlazado a Nombre con UpdateSourceTrigger=PropertyChanged.",
+            "TextBlock x:Name=\"TxtContador\" enlazado con ElementName=TxtNombre y Path=Text.Length.",
+            "TextBox x:Name=\"TxtCuota\" enlazado a Cuota con ConverterCulture=es-ES y SIN PropertyChanged (se queda en LostFocus).",
+            "TextBlock x:Name=\"LblCuota\" enlazado a Cuota con StringFormat que empiece por '{}' e incluya 'N2' y '€', más ConverterCulture=es-ES."
+        ],
+        "hints": [
+            "En TxtContador usa Text=\"{Binding ElementName=TxtNombre, Path=Text.Length}\".",
+            "En LblCuota usa Text=\"{Binding Cuota, StringFormat='{}{0:N2} € al mes', ConverterCulture=es-ES}\" y en TxtCuota solo Text=\"{Binding Cuota, ConverterCulture=es-ES}\"."
+        ],
+        "datacontext_code": r'''
+object dataContext = new _MutableArticulo { Nombre = "Lucía", Cuota = 34.50m };
+''',
+        "starter_code": r'''<Border Background="White" Padding="20" CornerRadius="10" BorderBrush="#CBD5E1" BorderThickness="1">
+  <StackPanel>
+    <TextBlock Text="Carné de socio" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+    <TextBox x:Name="TxtNombre" Padding="6" Margin="0,0,0,6"/>
+    <TextBlock x:Name="TxtContador" Foreground="#64748B" Margin="0,0,0,12"/>
+    <TextBox x:Name="TxtCuota" Padding="6" Margin="0,0,0,6"/>
+    <TextBlock x:Name="LblCuota" FontSize="16" FontWeight="SemiBold" Foreground="#0284C7"/>
+  </StackPanel>
+</Border>''',
+        "solution": r'''<Border Background="White" Padding="20" CornerRadius="10" BorderBrush="#CBD5E1" BorderThickness="1">
+  <StackPanel>
+    <TextBlock Text="Carné de socio" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+    <TextBox x:Name="TxtNombre" Text="{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="0,0,0,6"/>
+    <TextBlock x:Name="TxtContador" Text="{Binding ElementName=TxtNombre, Path=Text.Length}" Foreground="#64748B" Margin="0,0,0,12"/>
+    <TextBox x:Name="TxtCuota" Text="{Binding Cuota, Mode=TwoWay, ConverterCulture=es-ES}" Padding="6" Margin="0,0,0,6"/>
+    <TextBlock x:Name="LblCuota" Text="{Binding Cuota, StringFormat='{}{0:N2} € al mes', ConverterCulture=es-ES}" FontSize="16" FontWeight="SemiBold" Foreground="#0284C7"/>
+  </StackPanel>
+</Border>''',
+        "tests_code": r'''
+var tn = _WpfHelpers.FindByName<TextBox>(root, "TxtNombre");
+var bn = tn != null ? BindingOperations.GetBinding(tn, TextBox.TextProperty) : null;
+check("TxtNombre enlazado a Nombre con UpdateSourceTrigger=PropertyChanged",
+    bn != null && bn.Path?.Path == "Nombre" && bn.UpdateSourceTrigger == UpdateSourceTrigger.PropertyChanged,
+    "Añade Text=\"{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}\" en TxtNombre.");
+
+var tc = _WpfHelpers.FindByName<TextBlock>(root, "TxtContador");
+var bc = tc != null ? BindingOperations.GetBinding(tc, TextBlock.TextProperty) : null;
+check("TxtContador usa Path multinivel ElementName=TxtNombre, Path=Text.Length",
+    bc != null && bc.ElementName == "TxtNombre" && bc.Path?.Path == "Text.Length",
+    "Enlaza TxtContador a {Binding ElementName=TxtNombre, Path=Text.Length}.");
+
+var tq = _WpfHelpers.FindByName<TextBox>(root, "TxtCuota");
+var bq = tq != null ? BindingOperations.GetBinding(tq, TextBox.TextProperty) : null;
+check("TxtCuota enlazado a Cuota con ConverterCulture=es-ES y sin PropertyChanged",
+    bq != null && bq.Path?.Path == "Cuota" && bq.ConverterCulture?.Name == "es-ES" && bq.UpdateSourceTrigger != UpdateSourceTrigger.PropertyChanged,
+    "Usa Text=\"{Binding Cuota, Mode=TwoWay, ConverterCulture=es-ES}\" dejando LostFocus para los decimales.");
+
+var lq = _WpfHelpers.FindByName<TextBlock>(root, "LblCuota");
+var blq = lq != null ? BindingOperations.GetBinding(lq, TextBlock.TextProperty) : null;
+check("LblCuota usa StringFormat con N2, € y ConverterCulture=es-ES",
+    blq != null && blq.Path?.Path == "Cuota" && blq.ConverterCulture?.Name == "es-ES"
+    && (blq.StringFormat ?? "").Contains("N2") && (blq.StringFormat ?? "").Contains("€"),
+    "Usa StringFormat='{}{0:N2} € al mes' y ConverterCulture=es-ES en LblCuota.");
+'''
+    },
+    {
         "id": "wpf-09-converter",
         "index": 9,
         "module": "Data Binding",
@@ -1069,6 +1177,208 @@ check("StockATextoConverter: 0 -> 'Agotado', 1..5 -> 'Últimas unidades', >5 -> 
 var tb = new TextBlock { DataContext = new { Stock = 3 } };
 tb.SetBinding(TextBlock.TextProperty, new Binding("Stock") { Converter = tex });
 check("Funciona conectado a un TextBlock real con Binding", tb.Text == "Últimas unidades", $"TextBlock.Text='{tb.Text}'");
+'''
+    },
+    {
+        "id": "wpf-09b-depurar-bindings-color",
+        "index": 11,
+        "module": "Data Binding",
+        "level": "Intermedio",
+        "duration": "10 min",
+        "kind": "csharp",
+        "syntax": "csharp",
+        "filename": "DepuracionYColor.cs",
+        "title": "Conversores de color y depuración de bindings (Error 40 y 4)",
+        "summary": "Devuelve pinceles (Brushes) con IValueConverter, regístralos en XAML y diagnostica errores 40, 4 y fallos silenciosos de Data Binding.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "Un IValueConverter no solo devuelve texto: puede devolver cualquier tipo que espere la propiedad destino, como un Brush (Brushes.SeaGreen, Brushes.SteelBlue, Brushes.Firebrick) para Foreground. Para usarlo en XAML hacen falta 3 pasos: 1) declarar xmlns:converters=\"clr-namespace:...\", 2) instanciarlo en <Window.Resources> con x:Key y 3) referenciarlo con Converter={StaticResource ...}."
+            },
+            {
+                "type": "code",
+                "title": "Cómo depurar bindings en Visual Studio (Ver > Salida con F5)",
+                "code": r'''// 1) System.Windows.Data Error: 40 -> 'NombreCompelto' property not found on 'object' ''Socio'
+//    Causas: errata en Path, mayúsculas distintas, es un CAMPO (sin { get; set; }) o es private.
+//
+// 2) System.Windows.Data Error: 4  -> Cannot find source... 'ElementName=X'
+//    Causas: x:Name mal escrito o el control origen no tiene x:Name.
+//
+// 3) Fallos que NO dejan mensaje en Salida:
+//    - Todo sale vacío       -> Falta asignar DataContext = socio en el constructor.
+//    - No se actualiza solo  -> Falta OnPropertyChanged en el set o aviso por propiedad calculada.
+//    - Solo cambia al salir  -> Falta UpdateSourceTrigger=PropertyChanged en el TextBox.
+//    - Decimales con punto   -> Falta ConverterCulture=es-ES.'''
+            },
+            {
+                "type": "callout",
+                "variant": "tip",
+                "title": "Orden sistemático de depuración",
+                "text": "Ejecuta siempre con F5 (no Ctrl+F5) para ver la ventana Salida. Pregúntate en orden: ¿sale vacío todo (DataContext) o solo un dato? → ¿hay Error 40 o Error 4 en Salida? → ¿sale al arrancar pero no cambia (INotifyPropertyChanged)? Arregla un fallo cada vez."
+            }
+        ],
+        "quiz": {
+            "question": "En la ventana Salida ves: System.Windows.Data Error: 40 : BindingExpression path error: 'Edad' property not found on 'object' ''Socio'. El XAML está bien escrito. ¿Cuál es la causa más probable?",
+            "options": [
+                "En la clase Socio, 'Edad' está declarada como campo (public int Edad;) o es private en lugar de propiedad pública { get; set; }",
+                "Falta añadir x:Name='Edad' en el TextBlock",
+                "No se ha asignado el DataContext en la ventana",
+                "Falta ConverterCulture=es-ES en el binding"
+            ],
+            "answer": 0,
+            "explanation": "Error 40 siempre indica que la propiedad pública no existe en la clase origen: si el nombre está bien escrito en XAML, revisa si es un campo sin { get; set; } o si es private."
+        },
+        "task": "Corrige los fallos silenciosos y de Error 40 en la clase Socio (convierte Edad en propiedad pública con INotifyPropertyChanged y avisa también por NombreCompleto) e implementa EdadAColorConverter devolviendo Brushes según la edad.",
+        "requirements": [
+            "Socio implementa INotifyPropertyChanged con propiedades públicas Nombre, Apellidos, Edad y la calculada NombreCompleto (\"Nombre Apellidos\").",
+            "Cambiar Nombre o Apellidos notifica también nameof(NombreCompleto); cambiar Edad notifica nameof(Edad).",
+            "EdadAColorConverter implementa IValueConverter: < 18 -> Brushes.SeaGreen, 18..64 -> Brushes.SteelBlue, >= 65 -> Brushes.Firebrick."
+        ],
+        "hints": [
+            "Convierte el campo public int Edad; en una propiedad completa con campo privado _edad y OnPropertyChanged(nameof(Edad)) en el set.",
+            "En EdadAColorConverter.Convert convierte value a int (int edad = System.Convert.ToInt32(value);) y devuelve Brushes.SeaGreen, Brushes.SteelBlue o Brushes.Firebrick."
+        ],
+        "starter_code": r'''using System;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows.Data;
+using System.Windows.Media;
+
+public class Socio : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    private void OnPropertyChanged(string nombre) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nombre));
+
+    // BUG 1 (causa Error 40): Edad es un campo, no una propiedad pública con notificación
+    public int Edad;
+
+    private string _nombre = "";
+    public string Nombre
+    {
+        get => _nombre;
+        set { _nombre = value; OnPropertyChanged(nameof(Nombre)); } // BUG 2: falta avisar por NombreCompleto
+    }
+
+    private string _apellidos = "";
+    public string Apellidos
+    {
+        get => _apellidos;
+        set { _apellidos = value; OnPropertyChanged(nameof(Apellidos)); }
+    }
+
+    public string NombreCompleto => $"{Nombre} {Apellidos}".Trim();
+}
+
+public class EdadAColorConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        // TODO: < 18 -> Brushes.SeaGreen, 18..64 -> Brushes.SteelBlue, >= 65 -> Brushes.Firebrick
+        return Brushes.Black;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotImplementedException();
+}''',
+        "solution": r'''using System;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows.Data;
+using System.Windows.Media;
+
+public class Socio : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler PropertyChanged;
+    private void OnPropertyChanged(string nombre) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nombre));
+
+    private int _edad;
+    public int Edad
+    {
+        get => _edad;
+        set
+        {
+            if (_edad == value) return;
+            _edad = value;
+            OnPropertyChanged(nameof(Edad));
+        }
+    }
+
+    private string _nombre = "";
+    public string Nombre
+    {
+        get => _nombre;
+        set
+        {
+            if (_nombre == value) return;
+            _nombre = value;
+            OnPropertyChanged(nameof(Nombre));
+            OnPropertyChanged(nameof(NombreCompleto));
+        }
+    }
+
+    private string _apellidos = "";
+    public string Apellidos
+    {
+        get => _apellidos;
+        set
+        {
+            if (_apellidos == value) return;
+            _apellidos = value;
+            OnPropertyChanged(nameof(Apellidos));
+            OnPropertyChanged(nameof(NombreCompleto));
+        }
+    }
+
+    public string NombreCompleto => $"{Nombre} {Apellidos}".Trim();
+}
+
+public class EdadAColorConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        int edad = value is int n ? n : System.Convert.ToInt32(value, culture);
+        if (edad < 18) return Brushes.SeaGreen;
+        if (edad < 65) return Brushes.SteelBlue;
+        return Brushes.Firebrick;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => throw new NotImplementedException();
+}''',
+        "tests_code": r'''
+var edadProp = typeof(Socio).GetProperty("Edad");
+check("Edad es una propiedad pública (no un campo que provoque Error 40)",
+    edadProp != null && edadProp.CanRead && edadProp.CanWrite,
+    "Declara Edad como propiedad pública con get y set.");
+
+var s = new Socio();
+var avisos = new List<string>();
+s.PropertyChanged += (_, e) => avisos.Add(e.PropertyName);
+
+s.Edad = 20;
+check("Cambiar Edad notifica 'Edad'", avisos.Contains("Edad"), $"Avisos: [{string.Join(", ", avisos)}]");
+
+avisos.Clear();
+s.Nombre = "Lucía";
+check("Cambiar Nombre notifica 'Nombre' y la calculada 'NombreCompleto'",
+    avisos.Contains("Nombre") && avisos.Contains("NombreCompleto"),
+    $"Avisos: [{string.Join(", ", avisos)}]");
+
+avisos.Clear();
+s.Apellidos = "Gómez";
+check("Cambiar Apellidos notifica 'Apellidos' y 'NombreCompleto'",
+    avisos.Contains("Apellidos") && avisos.Contains("NombreCompleto") && s.NombreCompleto == "Lucía Gómez",
+    $"Avisos: [{string.Join(", ", avisos)}], NombreCompleto='{s.NombreCompleto}'");
+
+var conv = new EdadAColorConverter();
+var ci = CultureInfo.InvariantCulture;
+check("EdadAColorConverter devuelve SeaGreen (<18), SteelBlue (18..64) y Firebrick (>=65)",
+    Equals(conv.Convert(12, typeof(Brush), null, ci), Brushes.SeaGreen)
+    && Equals(conv.Convert(30, typeof(Brush), null, ci), Brushes.SteelBlue)
+    && Equals(conv.Convert(70, typeof(Brush), null, ci), Brushes.Firebrick),
+    "Revisa los tres tramos de edad y los Brushes exactos.");
 '''
     },
 
@@ -2210,6 +2520,10 @@ def get_lesson_by_id(lesson_id: str):
         if lesson["id"] == lesson_id:
             return lesson
     return None
+
+
+for _idx, _lesson in enumerate(LESSONS, start=1):
+    _lesson["index"] = _idx
 
 
 COURSE = {

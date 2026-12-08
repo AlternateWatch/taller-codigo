@@ -133,6 +133,9 @@ namespace System.Windows.Media
         public static SolidColorBrush Blue { get; } = new("#2563EB");
         public static SolidColorBrush Gray { get; } = new("#64748B");
         public static SolidColorBrush Orange { get; } = new("#EA580C");
+        public static SolidColorBrush SeaGreen { get; } = new("#2E8B57");
+        public static SolidColorBrush SteelBlue { get; } = new("#4682B4");
+        public static SolidColorBrush Firebrick { get; } = new("#B22222");
     }
 }
 
@@ -544,6 +547,20 @@ def _grade_xaml_lesson(lesson_id: str, root: ET.Element, raw_code: str) -> list[
         check("TxtMuestra.FontSize enlazado a SliderTamano.Value", "ElementName=SliderTamano" in bfs.replace(" ", "") and "Value" in bfs, 'Usa FontSize="{Binding ElementName=SliderTamano, Path=Value}".')
         ben = _attr(btn, "IsEnabled") if btn is not None else ""
         check("BtnContinuar.IsEnabled enlazado a ChkAceptar.IsChecked", chk is not None and "ElementName=ChkAceptar" in ben.replace(" ", "") and "IsChecked" in ben, 'Usa IsEnabled="{Binding ElementName=ChkAceptar, Path=IsChecked}".')
+
+    elif lesson_id == "wpf-08b-trampas-stringformat-culture":
+        tn = _find_by_name(root, "TxtNombre")
+        bn = _attr(tn, "Text") if tn is not None else ""
+        check("TxtNombre enlazado a Nombre con UpdateSourceTrigger=PropertyChanged", "Binding" in bn and "Nombre" in bn and "PropertyChanged" in bn, 'Añade Text="{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}".')
+        tc = _find_by_name(root, "TxtContador")
+        bc = _attr(tc, "Text") if tc is not None else ""
+        check("TxtContador usa Path multinivel ElementName=TxtNombre, Path=Text.Length", "ElementName=TxtNombre" in bc.replace(" ", "") and "Text.Length" in bc, 'Enlaza TxtContador a {Binding ElementName=TxtNombre, Path=Text.Length}.')
+        tq = _find_by_name(root, "TxtCuota")
+        bq = _attr(tq, "Text") if tq is not None else ""
+        check("TxtCuota enlazado a Cuota con ConverterCulture=es-ES y sin PropertyChanged", "Binding" in bq and "Cuota" in bq and "ConverterCulture=es-ES" in bq.replace(" ", "") and "PropertyChanged" not in bq, 'Usa Text="{Binding Cuota, Mode=TwoWay, ConverterCulture=es-ES}" dejando LostFocus para los decimales.')
+        lq = _find_by_name(root, "LblCuota")
+        blq = _attr(lq, "Text") if lq is not None else ""
+        check("LblCuota usa StringFormat con {}, N2, € y ConverterCulture=es-ES", "Cuota" in blq and "StringFormat" in blq and "{}" in blq and "N2" in blq and "€" in blq and "ConverterCulture=es-ES" in blq.replace(" ", ""), "Usa StringFormat='{}{0:N2} € al mes' y ConverterCulture=es-ES en LblCuota.")
 
     elif lesson_id == "wpf-13-datagrid":
         dg = _find_by_name(root, "GridLibros")

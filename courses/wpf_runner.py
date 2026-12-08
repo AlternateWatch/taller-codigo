@@ -296,6 +296,7 @@ public class _MutableArticulo
 {{
     public string Nombre {{ get; set; }} = "Auriculares Pro";
     public decimal Precio {{ get; set; }} = 129.90m;
+    public decimal Cuota {{ get; set; }} = 34.50m;
     public bool Disponible {{ get; set; }} = true;
 }}
 
@@ -421,6 +422,7 @@ public class _MutableArticulo
 {{
     public string Nombre {{ get; set; }} = "Auriculares Pro";
     public decimal Precio {{ get; set; }} = 129.90m;
+    public decimal Cuota {{ get; set; }} = 34.50m;
     public bool Disponible {{ get; set; }} = true;
 }}
 
