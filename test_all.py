@@ -137,8 +137,8 @@ def run_http_suite(port: int = 8775) -> tuple[int, int]:
         langs = json.loads(raw)["languages"] if st == 200 else []
         total_lessons = sum(int(x.get("lesson_count", 0)) for x in langs)
         check(
-            "GET /api/languages (7 cursos, 108 lecciones)",
-            st == 200 and len(langs) == 7 and total_lessons == 108,
+            "GET /api/languages (7 cursos, 111 lecciones)",
+            st == 200 and len(langs) == 7 and total_lessons == 111,
             f"cursos={len(langs)}, lecciones={total_lessons}",
         )
 

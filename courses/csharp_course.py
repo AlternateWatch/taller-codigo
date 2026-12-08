@@ -1880,6 +1880,642 @@ check("BuscarPorId encuentra el registro recién insertado", hallado != null && 
 check("BuscarPorId devuelve null si no existe", repo.BuscarPorId(999) == null, "Debe devolver null.");
 '''
     },
+    {
+        "id": "cs-14b-adonet-async",
+        "index": 15,
+        "module": "SQLite y ADO.NET",
+        "level": "Intermedio",
+        "duration": "9 min",
+        "title": "ADO.NET asíncrono: Task, DbDataReader y Task.FromResult",
+        "summary": "Convierte consultas y repositorios ADO.NET a async/await con OpenAsync, ExecuteReaderAsync, DbDataReader y versión en memoria.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "En acceso a datos casi todo el tiempo es espera de red o disco. Con async y await el hilo queda libre mientras la BD responde: void pasa a Task, int a Task<int> y List<T> a Task<List<T>>, y los métodos terminan en Async. Recuerda: dos await seguidos tardan lo mismo que en síncrono; solo ganas tiempo con Task.WhenAll en operaciones independientes (y cada consulta simultánea necesita su propia conexión)."
+            },
+            {
+                "type": "code",
+                "title": "De síncrono a asíncrono con DbDataReader y Task.FromResult",
+                "code": r'''using System.Data.Common;
+using Microsoft.Data.Sqlite;
+
+public async Task<List<Profesor>> GetAllAsync()
+{
+    var lista = new List<Profesor>();
+    using var conn = new SqliteConnection(_connStr);
+    await conn.OpenAsync();
+    using var cmd = conn.CreateCommand();
+    cmd.CommandText = "SELECT id, nombre, email FROM profesores ORDER BY id";
+    using DbDataReader reader = await cmd.ExecuteReaderAsync();
+    while (await reader.ReadAsync())
+    {
+        lista.Add(new Profesor(
+            Convert.ToInt32(reader["id"]),
+            reader["nombre"].ToString() ?? "",
+            reader["email"].ToString() ?? ""
+        ));
+    }
+    return lista;
+}
+
+// En un repositorio en memoria no hay nada que esperar: sin async, devuelve Task.FromResult
+public Task<List<Profesor>> GetAllInMemoryAsync()
+    => Task.FromResult(new List<Profesor>(_profesores));'''
+            },
+            {
+                "type": "callout",
+                "variant": "tip",
+                "title": "DbDataReader y MapToEntity",
+                "text": "ExecuteReaderAsync() devuelve Task<DbDataReader> (necesita using System.Data.Common;). Los métodos de mapeo como MapToEntity no esperan a nada, así que siguen siendo síncronos normales."
+            }
+        ],
+        "quiz": {
+            "question": "¿Por qué dos líneas `await ConsultaAAsync(); await ConsultaBAsync();` seguidas tardan prácticamente lo mismo que su versión síncrona?",
+            "options": [
+                "Porque el segundo await no empieza hasta que termina el primero; async libera el hilo, no ejecuta en paralelo salvo que uses Task.WhenAll",
+                "Porque SQLite no soporta async/await",
+                "Porque Task.FromResult bloquea el hilo principal",
+                "Porque DbDataReader solo lee una fila por segundo"
+            ],
+            "answer": 0,
+            "explanation": "await libera el hilo durante la espera, pero mantiene la ejecución secuencial. Para lanzar esperas independientes a la vez se usa Task.WhenAll (cada consulta con su propia conexión)."
+        },
+        "task": "Implementa ProfesorRepoAsync sobre academia.db usando OpenAsync(), ExecuteScalarAsync(), ExecuteReaderAsync() con DbDataReader y ReadAsync(), más InMemoryProfesorRepo usando Task.FromResult sin async.",
+        "requirements": [
+            "ProfesorRepoAsync.ContarAsync(): devuelve Task<int> usando OpenAsync() y ExecuteScalarAsync().",
+            "ProfesorRepoAsync.GetAllAsync(): devuelve Task<List<Profesor>> ordenados por id usando DbDataReader y ReadAsync().",
+            "InMemoryProfesorRepo.GetAllAsync(): devuelve una copia en Task<List<Profesor>> con Task.FromResult (sin async)."
+        ],
+        "hints": [
+            "Añade using System.Data.Common; para declarar `using DbDataReader reader = await cmd.ExecuteReaderAsync();`.",
+            "En ContarAsync usa `return Convert.ToInt32(await cmd.ExecuteScalarAsync());` y en InMemoryProfesorRepo usa `return Task.FromResult(new List<Profesor>(_datos));`."
+        ],
+        "sandbox_sqlite": {
+            "academia.db": """
+                CREATE TABLE profesores (
+                    id INTEGER PRIMARY KEY,
+                    nombre TEXT NOT NULL,
+                    email TEXT NOT NULL
+                );
+                INSERT INTO profesores VALUES
+                    (1, 'Laura Méndez', 'laura@academia.es'),
+                    (2, 'James O''Connor', 'james@academia.es'),
+                    (3, 'Claire Dubois', 'claire@academia.es');
+            """
+        },
+        "starter_code": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public record Profesor(int Id, string Nombre, string Email);
+
+public class ProfesorRepoAsync
+{
+    private readonly string _connStr;
+    public ProfesorRepoAsync(string dbPath) => _connStr = $"Data Source={dbPath}";
+
+    public async Task<int> ContarAsync()
+    {
+        // TODO: OpenAsync + ExecuteScalarAsync
+        return 0;
+    }
+
+    public async Task<List<Profesor>> GetAllAsync()
+    {
+        // TODO: OpenAsync + ExecuteReaderAsync (DbDataReader) + ReadAsync ordenados por id
+        return new List<Profesor>();
+    }
+}
+
+public class InMemoryProfesorRepo
+{
+    private readonly List<Profesor> _datos;
+    public InMemoryProfesorRepo(List<Profesor> inicial) => _datos = inicial;
+
+    public Task<List<Profesor>> GetAllAsync()
+    {
+        // TODO: devolver copia con Task.FromResult (sin async)
+        return Task.FromResult(new List<Profesor>());
+    }
+}''',
+        "solution": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public record Profesor(int Id, string Nombre, string Email);
+
+public class ProfesorRepoAsync
+{
+    private readonly string _connStr;
+    public ProfesorRepoAsync(string dbPath) => _connStr = $"Data Source={dbPath}";
+
+    public async Task<int> ContarAsync()
+    {
+        using var conn = new SqliteConnection(_connStr);
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM profesores";
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+    }
+
+    public async Task<List<Profesor>> GetAllAsync()
+    {
+        var lista = new List<Profesor>();
+        using var conn = new SqliteConnection(_connStr);
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, nombre, email FROM profesores ORDER BY id";
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            lista.Add(new Profesor(
+                Convert.ToInt32(reader["id"]),
+                reader["nombre"].ToString() ?? "",
+                reader["email"].ToString() ?? ""
+            ));
+        }
+        return lista;
+    }
+}
+
+public class InMemoryProfesorRepo
+{
+    private readonly List<Profesor> _datos;
+    public InMemoryProfesorRepo(List<Profesor> inicial) => _datos = inicial;
+
+    public Task<List<Profesor>> GetAllAsync()
+    {
+        return Task.FromResult(new List<Profesor>(_datos));
+    }
+}''',
+        "tests_code": r'''
+var repo = new ProfesorRepoAsync("academia.db");
+int total = await repo.ContarAsync();
+check("ContarAsync devuelve 3 profesores de academia.db", total == 3, $"Obtenido {total}");
+
+var lista = await repo.GetAllAsync();
+check("GetAllAsync devuelve los 3 profesores ordenados por id",
+    lista.Count == 3 && lista[0].Nombre == "Laura Méndez" && lista[2].Email == "claire@academia.es",
+    $"Count={lista.Count}, Primero={lista.FirstOrDefault()?.Nombre}");
+
+var mem = new InMemoryProfesorRepo(lista);
+var copia = await mem.GetAllAsync();
+check("InMemoryProfesorRepo devuelve copia con Task.FromResult",
+    copia.Count == 3 && !ReferenceEquals(copia, lista),
+    $"Count={copia.Count}, mismaReferencia={ReferenceEquals(copia, lista)}");
+'''
+    },
+    {
+        "id": "cs-14c-relaciones-n1-1n",
+        "index": 16,
+        "module": "SQLite y ADO.NET",
+        "level": "Práctico",
+        "duration": "11 min",
+        "title": "Relaciones N:1 (INNER JOIN) y 1:N (LEFT JOIN + Dictionary)",
+        "summary": "Mapea una fila a dos objetos con alias tabla_columna y agrupa filas repetidas 1:N con Dictionary y DBNull.Value.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "En una relación N:1 (muchos cursos tienen un profesor), la entidad Curso guarda ProfesorId y además la propiedad anulable Profesor? Profesor. Al hacer INNER JOIN entre cursos y profesores, ambas tablas tienen id y nombre: usa siempre alias tabla_columna (c.id AS curso_id, p.nombre AS profesor_nombre) porque sin alias reader[\"nombre\"] leería la primera columna sin avisar."
+            },
+            {
+                "type": "code",
+                "title": "1:N con LEFT JOIN, Dictionary<int, Profesor> y DBNull.Value",
+                "code": r'''// LEFT JOIN incluye profesores sin cursos (sus columnas curso_* llegan como DBNull.Value)
+var profesores = new List<Profesor>();
+var porId = new Dictionary<int, Profesor>();
+
+while (await reader.ReadAsync())
+{
+    int profId = Convert.ToInt32(reader["profesor_id"]);
+    if (!porId.ContainsKey(profId))
+    {
+        var p = new Profesor { Id = profId, Nombre = reader["profesor_nombre"].ToString() ?? "" };
+        profesores.Add(p);
+        porId[profId] = p;
+    }
+    if (reader["curso_id"] != DBNull.Value)
+    {
+        porId[profId].Cursos.Add(new Curso { Id = Convert.ToInt32(reader["curso_id"]), Nombre = reader["curso_nombre"].ToString() ?? "", ProfesorId = profId });
+    }
+}'''
+            },
+            {
+                "type": "callout",
+                "variant": "warn",
+                "title": "Forma 1 (1 consulta + Dictionary) vs Forma 2 (2 consultas / problema 1+N)",
+                "text": "Para traer toda la lista de profesores con sus cursos usa Forma 1 (1 sola consulta LEFT JOIN + Dictionary): evita repetir profesores y evita el problema de 1 + N consultas. Para traer un solo profesor por id, 2 consultas separadas (GetByIdAsync + cursos WHERE profesor_id = @id) son más simples."
+            }
+        ],
+        "quiz": {
+            "question": "En una consulta 1:N `profesores LEFT JOIN cursos`, ¿por qué debemos comprobar `reader[\"curso_id\"] != DBNull.Value` antes de añadir un Curso?",
+            "options": [
+                "Porque los profesores sin cursos salen en la consulta con las columnas de curso a NULL (DBNull.Value en ADO.NET)",
+                "Porque LEFT JOIN solo devuelve filas si curso_id es nulo",
+                "Porque Dictionary no acepta enteros negativos",
+                "Porque ExecuteReaderAsync convierte los 0 en DBNull"
+            ],
+            "answer": 0,
+            "explanation": "LEFT JOIN conserva al profesor aunque no tenga ningún curso asociado (como Hans Weber), rellenando las columnas de la tabla derecha con NULL, que en ADO.NET llega como DBNull.Value."
+        },
+        "task": "Implementa dos métodos asíncronos sobre academia.db: GetCursosConProfesorAsync (N:1 con INNER JOIN y alias tabla_columna) y GetProfesoresConCursosAsync (1:N con LEFT JOIN, Dictionary<int, Profesor> y comprobación DBNull.Value para incluir a Hans Weber con 0 cursos).",
+        "requirements": [
+            "GetCursosConProfesorAsync(string db): devuelve List<Curso> ordenados por c.id, cada uno con su objeto Profesor relleno.",
+            "GetProfesoresConCursosAsync(string db): devuelve List<Profesor> ordenados por p.id sin duplicados, cada uno con su lista Cursos.",
+            "Hans Weber (id 4, sin cursos) debe aparecer en GetProfesoresConCursosAsync con Cursos.Count == 0 (requiere LEFT JOIN + DBNull.Value)."
+        ],
+        "hints": [
+            "Usa alias explícitos en ambos SELECT: `c.id AS curso_id, c.nombre AS curso_nombre, p.id AS profesor_id, p.nombre AS profesor_nombre`.",
+            "En GetProfesoresConCursosAsync usa `LEFT JOIN cursos c ON c.profesor_id = p.id ORDER BY p.id, c.id` y un `Dictionary<int, Profesor>` para no duplicar a James O'Connor."
+        ],
+        "sandbox_sqlite": {
+            "academia.db": """
+                CREATE TABLE profesores (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL);
+                CREATE TABLE cursos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, profesor_id INTEGER NOT NULL REFERENCES profesores(id));
+                INSERT INTO profesores VALUES (1, 'Laura Méndez'), (2, 'James O''Connor'), (3, 'Claire Dubois'), (4, 'Hans Weber');
+                INSERT INTO cursos VALUES
+                    (1, 'Inglés básico', 2),
+                    (2, 'Inglés intermedio', 2),
+                    (3, 'Francés básico', 3),
+                    (4, 'Conversación', 1);
+            """
+        },
+        "starter_code": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public class Profesor
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = "";
+    public List<Curso> Cursos { get; } = new();
+}
+
+public class Curso
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = "";
+    public int ProfesorId { get; set; }
+    public Profesor Profesor { get; set; }
+}
+
+public static class AcademiaQueries
+{
+    public static async Task<List<Curso>> GetCursosConProfesorAsync(string db)
+    {
+        // TODO: INNER JOIN cursos c + profesores p con alias tabla_columna
+        return new List<Curso>();
+    }
+
+    public static async Task<List<Profesor>> GetProfesoresConCursosAsync(string db)
+    {
+        // TODO: LEFT JOIN profesores p + cursos c, agrupar con Dictionary<int, Profesor> y DBNull.Value
+        return new List<Profesor>();
+    }
+}''',
+        "solution": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public class Profesor
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = "";
+    public List<Curso> Cursos { get; } = new();
+}
+
+public class Curso
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = "";
+    public int ProfesorId { get; set; }
+    public Profesor Profesor { get; set; }
+}
+
+public static class AcademiaQueries
+{
+    public static async Task<List<Curso>> GetCursosConProfesorAsync(string db)
+    {
+        var cursos = new List<Curso>();
+        using var conn = new SqliteConnection($"Data Source={db}");
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT c.id AS curso_id, c.nombre AS curso_nombre,
+                   p.id AS profesor_id, p.nombre AS profesor_nombre
+            FROM cursos c
+            INNER JOIN profesores p ON c.profesor_id = p.id
+            ORDER BY c.id";
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var prof = new Profesor
+            {
+                Id = Convert.ToInt32(reader["profesor_id"]),
+                Nombre = reader["profesor_nombre"].ToString() ?? ""
+            };
+            cursos.Add(new Curso
+            {
+                Id = Convert.ToInt32(reader["curso_id"]),
+                Nombre = reader["curso_nombre"].ToString() ?? "",
+                ProfesorId = prof.Id,
+                Profesor = prof
+            });
+        }
+        return cursos;
+    }
+
+    public static async Task<List<Profesor>> GetProfesoresConCursosAsync(string db)
+    {
+        var lista = new List<Profesor>();
+        var porId = new Dictionary<int, Profesor>();
+        using var conn = new SqliteConnection($"Data Source={db}");
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT p.id AS profesor_id, p.nombre AS profesor_nombre,
+                   c.id AS curso_id, c.nombre AS curso_nombre
+            FROM profesores p
+            LEFT JOIN cursos c ON c.profesor_id = p.id
+            ORDER BY p.id, c.id";
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            int profId = Convert.ToInt32(reader["profesor_id"]);
+            if (!porId.ContainsKey(profId))
+            {
+                var p = new Profesor
+                {
+                    Id = profId,
+                    Nombre = reader["profesor_nombre"].ToString() ?? ""
+                };
+                lista.Add(p);
+                porId[profId] = p;
+            }
+            if (reader["curso_id"] != DBNull.Value)
+            {
+                porId[profId].Cursos.Add(new Curso
+                {
+                    Id = Convert.ToInt32(reader["curso_id"]),
+                    Nombre = reader["curso_nombre"].ToString() ?? "",
+                    ProfesorId = profId
+                });
+            }
+        }
+        return lista;
+    }
+}''',
+        "tests_code": r'''
+var cursos = await AcademiaQueries.GetCursosConProfesorAsync("academia.db");
+check("N:1 devuelve 4 cursos con su objeto Profesor enlazado",
+    cursos.Count == 4 && cursos[0].Nombre == "Inglés básico" && cursos[0].Profesor?.Nombre == "James O'Connor",
+    $"Count={cursos.Count}, C0={cursos.FirstOrDefault()?.Nombre}/{cursos.FirstOrDefault()?.Profesor?.Nombre}");
+
+var profs = await AcademiaQueries.GetProfesoresConCursosAsync("academia.db");
+check("1:N devuelve 4 profesores sin duplicados",
+    profs.Count == 4,
+    $"Profesores devueltos: {profs.Count} (esperado 4).");
+
+var james = profs.FirstOrDefault(p => p.Id == 2);
+check("James O'Connor agrupa sus 2 cursos en una sola instancia",
+    james != null && james.Cursos.Count == 2,
+    $"Cursos de James: {james?.Cursos.Count ?? -1}");
+
+var hans = profs.FirstOrDefault(p => p.Id == 4);
+check("Hans Weber (sin cursos) aparece con Cursos.Count == 0 gracias a LEFT JOIN + DBNull.Value",
+    hans != null && hans.Cursos.Count == 0,
+    hans == null ? "Falta Hans Weber (usa LEFT JOIN)." : $"Cursos de Hans: {hans.Cursos.Count}");
+'''
+    },
+    {
+        "id": "cs-14d-relaciones-11-nm-agregados",
+        "index": 17,
+        "module": "SQLite y ADO.NET",
+        "level": "Práctico",
+        "duration": "12 min",
+        "title": "Relaciones 1:1, N:M con datos, agregados y autorrelación",
+        "summary": "Modela 1:1 (FK UNIQUE + objeto anulable), N:M con clase intermedia Matricula (decimal? Nota) y agregados COUNT(col) sin trampas.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "Una relación 1:1 en BD es una FK con UNIQUE (en carnets, alumno_id es FK y UNIQUE; sin UNIQUE sería 1:N) y en C# es una propiedad anulable (Carnet? Carnet). Con LEFT JOIN sale una sola fila por alumno: no hace falta diccionario, solo comprobar DBNull.Value antes de instanciar Carnet."
+            },
+            {
+                "type": "code",
+                "title": "N:M con datos (Matricula), agregados COUNT(col) y autorrelación",
+                "code": r'''// 1) N:M con datos (nota puede ser NULL -> decimal?): dos INNER JOIN y prefijo m.alumno_id en WHERE
+SELECT c.nombre AS curso_nombre, m.nota
+FROM matriculas m
+INNER JOIN cursos c ON m.curso_id = c.id
+WHERE m.alumno_id = @id;
+
+// 2) Agregado con LEFT JOIN: usa COUNT(m.alumno_id), NO COUNT(*)
+//    Con LEFT JOIN un curso sin alumnos tiene 1 fila con NULL -> COUNT(*) daría 1, COUNT(m.alumno_id) da 0
+SELECT c.nombre AS curso_nombre, COUNT(m.alumno_id) AS numero_alumnos
+FROM cursos c
+LEFT JOIN matriculas m ON m.curso_id = c.id
+GROUP BY c.id, c.nombre;
+
+// 3) Autorrelación (coordinador de un profesor es otro profesor): misma tabla con 2 alias
+SELECT p.nombre, co.nombre AS coordinador
+FROM profesores p
+LEFT JOIN profesores co ON p.coordinador_id = co.id;'''
+            },
+            {
+                "type": "callout",
+                "variant": "warn",
+                "title": "Padre e hijos: transacciones y orden de borrado",
+                "text": "Al insertar un padre y sus hijos con varios INSERT seguidos, si falla el segundo la BD queda a medias salvo que los envuelvas en una transacción. Al borrar, la FK impide borrar un curso que aún tiene matrículas: borra primero las matrículas hijas y después el curso padre."
+            }
+        ],
+        "quiz": {
+            "question": "Al contar alumnos por curso con `FROM cursos c LEFT JOIN matriculas m ON m.curso_id = c.id GROUP BY c.id`, ¿por qué debemos usar `COUNT(m.alumno_id)` en vez de `COUNT(*)`?",
+            "options": [
+                "Porque un curso sin matrículas genera una fila con NULL en m.alumno_id: COUNT(*) daría 1, mientras COUNT(m.alumno_id) ignora NULL y devuelve 0",
+                "Porque COUNT(*) no está permitido con LEFT JOIN",
+                "Porque COUNT(m.alumno_id) elimina alumnos repetidos automáticamente",
+                "Porque COUNT(*) devuelve un texto en vez de entero"
+            ],
+            "answer": 0,
+            "explanation": "COUNT(*) cuenta filas (incluida la fila rellena con NULL que produce LEFT JOIN); COUNT(columna) solo cuenta valores no nulos y devuelve 0 cuando no hay hijos."
+        },
+        "task": "Sobre academia.db, implementa tres consultas asíncronas: GetAlumnosConCarnetAsync (1:1 con LEFT JOIN y DBNull.Value), GetMatriculasDeAlumnoAsync (N:M leyendo decimal? Nota nullable) y GetResumenCursosAsync (agregado con LEFT JOIN y COUNT(m.alumno_id) para que cursos sin alumnos devuelvan 0).",
+        "requirements": [
+            "GetAlumnosConCarnetAsync(string db): devuelve los 3 alumnos ordenados por id; el alumno sin carnet tiene Carnet == null.",
+            "GetMatriculasDeAlumnoAsync(string db, int alumnoId): devuelve List<MatriculaInfo> ordenadas por curso_id; las notas NULL llegan como null en decimal?.",
+            "GetResumenCursosAsync(string db): devuelve List<ResumenCurso> ordenados por curso_id; el curso sin matrículas debe tener NumeroAlumnos == 0."
+        ],
+        "hints": [
+            "Para leer decimal? nullable: `reader[\"nota\"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(reader[\"nota\"], CultureInfo.InvariantCulture)`.",
+            "En GetResumenCursosAsync usa `LEFT JOIN matriculas m ON m.curso_id = c.id` y `COUNT(m.alumno_id) AS numero_alumnos`."
+        ],
+        "sandbox_sqlite": {
+            "academia.db": """
+                CREATE TABLE alumnos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL);
+                CREATE TABLE carnets (id INTEGER PRIMARY KEY, codigo TEXT NOT NULL, alumno_id INTEGER NOT NULL UNIQUE REFERENCES alumnos(id));
+                CREATE TABLE cursos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL);
+                CREATE TABLE matriculas (
+                    alumno_id INTEGER NOT NULL REFERENCES alumnos(id),
+                    curso_id INTEGER NOT NULL REFERENCES cursos(id),
+                    nota REAL NULL,
+                    PRIMARY KEY (alumno_id, curso_id)
+                );
+                INSERT INTO alumnos VALUES (1, 'Ana'), (2, 'Bruno'), (3, 'Carla');
+                INSERT INTO carnets VALUES (10, 'CAR-001', 1), (11, 'CAR-002', 2);
+                INSERT INTO cursos VALUES (1, 'Inglés B1'), (2, 'Francés A1'), (3, 'Alemán A1');
+                INSERT INTO matriculas VALUES (1, 1, 8.5), (1, 2, NULL), (2, 1, 7.0);
+            """
+        },
+        "starter_code": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Globalization;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public record Carnet(int Id, string Codigo);
+public class Alumno { public int Id { get; set; } public string Nombre { get; set; } = ""; public Carnet Carnet { get; set; } }
+public record MatriculaInfo(string CursoNombre, decimal? Nota);
+public record ResumenCurso(string CursoNombre, int NumeroAlumnos);
+
+public static class RelacionesAvanzadas
+{
+    public static async Task<List<Alumno>> GetAlumnosConCarnetAsync(string db)
+    {
+        // TODO: 1:1 con LEFT JOIN alumnos + carnets y DBNull.Value
+        return new List<Alumno>();
+    }
+
+    public static async Task<List<MatriculaInfo>> GetMatriculasDeAlumnoAsync(string db, int alumnoId)
+    {
+        // TODO: N:M matriculas INNER JOIN cursos WHERE m.alumno_id = @id (Nota puede ser NULL)
+        return new List<MatriculaInfo>();
+    }
+
+    public static async Task<List<ResumenCurso>> GetResumenCursosAsync(string db)
+    {
+        // TODO: LEFT JOIN cursos + matriculas + GROUP BY + COUNT(m.alumno_id)
+        return new List<ResumenCurso>();
+    }
+}''',
+        "solution": r'''using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Globalization;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+
+public record Carnet(int Id, string Codigo);
+public class Alumno { public int Id { get; set; } public string Nombre { get; set; } = ""; public Carnet Carnet { get; set; } }
+public record MatriculaInfo(string CursoNombre, decimal? Nota);
+public record ResumenCurso(string CursoNombre, int NumeroAlumnos);
+
+public static class RelacionesAvanzadas
+{
+    public static async Task<List<Alumno>> GetAlumnosConCarnetAsync(string db)
+    {
+        var lista = new List<Alumno>();
+        using var conn = new SqliteConnection($"Data Source={db}");
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT a.id AS alumno_id, a.nombre AS alumno_nombre,
+                   k.id AS carnet_id, k.codigo AS carnet_codigo
+            FROM alumnos a
+            LEFT JOIN carnets k ON k.alumno_id = a.id
+            ORDER BY a.id";
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var al = new Alumno
+            {
+                Id = Convert.ToInt32(reader["alumno_id"]),
+                Nombre = reader["alumno_nombre"].ToString() ?? ""
+            };
+            if (reader["carnet_id"] != DBNull.Value)
+            {
+                al.Carnet = new Carnet(
+                    Convert.ToInt32(reader["carnet_id"]),
+                    reader["carnet_codigo"].ToString() ?? ""
+                );
+            }
+            lista.Add(al);
+        }
+        return lista;
+    }
+
+    public static async Task<List<MatriculaInfo>> GetMatriculasDeAlumnoAsync(string db, int alumnoId)
+    {
+        var lista = new List<MatriculaInfo>();
+        using var conn = new SqliteConnection($"Data Source={db}");
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT c.nombre AS curso_nombre, m.nota
+            FROM matriculas m
+            INNER JOIN cursos c ON m.curso_id = c.id
+            WHERE m.alumno_id = @id
+            ORDER BY c.id";
+        cmd.Parameters.AddWithValue("@id", alumnoId);
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            decimal? nota = reader["nota"] == DBNull.Value
+                ? null
+                : Convert.ToDecimal(reader["nota"], CultureInfo.InvariantCulture);
+            lista.Add(new MatriculaInfo(reader["curso_nombre"].ToString() ?? "", nota));
+        }
+        return lista;
+    }
+
+    public static async Task<List<ResumenCurso>> GetResumenCursosAsync(string db)
+    {
+        var lista = new List<ResumenCurso>();
+        using var conn = new SqliteConnection($"Data Source={db}");
+        await conn.OpenAsync();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            SELECT c.nombre AS curso_nombre, COUNT(m.alumno_id) AS numero_alumnos
+            FROM cursos c
+            LEFT JOIN matriculas m ON m.curso_id = c.id
+            GROUP BY c.id, c.nombre
+            ORDER BY c.id";
+        using DbDataReader reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            lista.Add(new ResumenCurso(
+                reader["curso_nombre"].ToString() ?? "",
+                Convert.ToInt32(reader["numero_alumnos"])
+            ));
+        }
+        return lista;
+    }
+}''',
+        "tests_code": r'''
+var alumnos = await RelacionesAvanzadas.GetAlumnosConCarnetAsync("academia.db");
+check("1:1 devuelve 3 alumnos: Ana y Bruno con Carnet, Carla con Carnet == null",
+    alumnos.Count == 3 && alumnos[0].Carnet?.Codigo == "CAR-001" && alumnos[2].Carnet == null,
+    $"Count={alumnos.Count}, CarlaCarnet={alumnos.ElementAtOrDefault(2)?.Carnet}");
+
+var mats = await RelacionesAvanzadas.GetMatriculasDeAlumnoAsync("academia.db", 1);
+check("N:M devuelve 2 matrículas de Ana (8.5 y null en curso sin nota)",
+    mats.Count == 2 && mats[0].Nota == 8.5m && mats[1].Nota == null,
+    $"Count={mats.Count}, Notas=[{string.Join(", ", mats.Select(m => m.Nota?.ToString() ?? "null"))}]");
+
+var res = await RelacionesAvanzadas.GetResumenCursosAsync("academia.db");
+check("Agregado LEFT JOIN + COUNT(m.alumno_id): Inglés=2, Francés=1, Alemán=0",
+    res.Count == 3 && res[0].NumeroAlumnos == 2 && res[1].NumeroAlumnos == 1 && res[2].NumeroAlumnos == 0,
+    $"Resumen=[{string.Join(", ", res.Select(r => $"{r.CursoNombre}:{r.NumeroAlumnos}"))}]");
+'''
+    },
 
     # =========================================================================
     # MÓDULO 5: APIS REST Y PROYECTO FINAL
@@ -2340,6 +2976,10 @@ def get_lesson_by_id(lesson_id: str):
         if lesson["id"] == lesson_id:
             return lesson
     return None
+
+
+for _idx, _lesson in enumerate(LESSONS, start=1):
+    _lesson["index"] = _idx
 
 
 COURSE = {
