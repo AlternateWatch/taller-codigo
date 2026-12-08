@@ -470,8 +470,13 @@ def execute_kotlin_in_sandbox(
         digest = hashlib.sha256(
             f"{tc.get('kotlin_version','')}\0{shim_tag}\0{user_src}\0{harness_src}".encode("utf-8")
         ).hexdigest()[:24]
-        KOTLIN_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cached_jar = KOTLIN_CACHE_DIR / f"{digest}.jar"
+        cache_dir = KOTLIN_CACHE_DIR
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            cache_dir = Path(tempfile.gettempdir()) / "taller_kotlin_cache"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+        cached_jar = cache_dir / f"{digest}.jar"
         jar_to_run: Path = tmp / "_app.jar"
 
         with KOTLIN_LOCK:
@@ -483,6 +488,7 @@ def execute_kotlin_in_sandbox(
                     build_proc = subprocess.run(
                         [
                             tc["java"],
+                            "-Xmx512m",
                             "-Dfile.encoding=UTF-8",
                             "-cp",
                             tc["compiler_cp"],
@@ -538,7 +544,7 @@ def execute_kotlin_in_sandbox(
                 try:
                     shutil.copy2(tmp / "_app.jar", cached_jar)
                     jar_to_run = cached_jar
-                    jars = sorted(KOTLIN_CACHE_DIR.glob("*.jar"), key=lambda p: p.stat().st_mtime, reverse=True)
+                    jars = sorted(cache_dir.glob("*.jar"), key=lambda p: p.stat().st_mtime, reverse=True)
                     for old in jars[24:]:
                         old.unlink(missing_ok=True)
                 except OSError:

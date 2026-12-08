@@ -1020,8 +1020,21 @@ class CourseHandler(BaseHTTPRequestHandler):
                 })
 
             if lesson_id == "__sandbox__":
-                with EXEC_SEMAPHORE:
-                    result = runner(course, None, code, "run", True)
+                try:
+                    with EXEC_SEMAPHORE:
+                        result = runner(course, None, code, "run", True)
+                except Exception as exc:
+                    result = {
+                        "stdout": "",
+                        "stderr": "",
+                        "duration_ms": 0,
+                        "variables": [],
+                        "error": {"type": type(exc).__name__, "message": str(exc), "line": None, "hint": "Error interno al ejecutar el sandbox."},
+                        "files": {},
+                        "file_statuses": {},
+                        "tests": [],
+                        "all_passed": False,
+                    }
                 return self._send_json(result)
 
             lesson = course["get_lesson"](lesson_id)
@@ -1029,8 +1042,21 @@ class CourseHandler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "Lección no encontrada"}, status=HTTPStatus.NOT_FOUND)
 
             mode = "grade" if path == "/api/grade" else "run"
-            with EXEC_SEMAPHORE:
-                result = runner(course, lesson, code, mode, False)
+            try:
+                with EXEC_SEMAPHORE:
+                    result = runner(course, lesson, code, mode, False)
+            except Exception as exc:
+                result = {
+                    "stdout": "",
+                    "stderr": "",
+                    "duration_ms": 0,
+                    "variables": [],
+                    "error": {"type": type(exc).__name__, "message": str(exc), "line": None, "hint": "Error interno al ejecutar el ejercicio."},
+                    "files": {},
+                    "file_statuses": {},
+                    "tests": [],
+                    "all_passed": False,
+                }
             return self._send_json(result)
 
         if path == "/api/mock/notas":

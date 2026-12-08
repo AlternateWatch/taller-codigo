@@ -15,6 +15,7 @@ RUN curl -fsSL https://github.com/JetBrains/kotlin/releases/download/v2.2.10/kot
 RUN useradd -m -u 10001 taller
 WORKDIR /app
 COPY --chown=taller:taller . /app
+RUN chown taller:taller /app && mkdir -p /app/.kotlin_cache && chown taller:taller /app/.kotlin_cache
 
 USER taller
 ENV HOST=0.0.0.0 PORT=8765 PUBLIC_MODE=1 ALLOWED_ORIGINS=tallercodigo.basildo.me
