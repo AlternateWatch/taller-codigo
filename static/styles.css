@@ -5075,7 +5075,7 @@ summary:focus-visible,
 
 /* Modo examen limpio: solo enunciado del ejercicio + editor (sin teoría, apuntes, quiz ni temario) */
 .workbench.is-exam-mode {
-  grid-template-columns: 0 var(--split-left) 10px var(--split-right);
+  grid-template-columns: var(--split-left) 10px var(--split-right);
 }
 
 .workbench.is-exam-mode .sidebar,
@@ -5774,7 +5774,7 @@ body.is-exam-active #topbarTutorBtn {
    MODO ZEN DEL EDITOR, ATAJOS Y ESTADÍSTICAS
    ============================================================================ */
 .workbench.is-zen {
-  grid-template-columns: 0 0 0 1fr !important;
+  grid-template-columns: 1fr !important;
 }
 
 .workbench.is-zen .sidebar,
