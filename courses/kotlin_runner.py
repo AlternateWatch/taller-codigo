@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+from courses.compose_shim import COMPOSE_SHIM_CLASSES, COMPOSE_SHIM_KT, needs_compose_shim
 from courses.csharp_runner import snapshot_sandbox
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -32,6 +33,7 @@ ANY_KT_ERROR_RE = re.compile(r":(\d+):(\d+):\s*error:\s*(.+)$")
 INTERNAL_KT_FILES = {
     "Main.kt",
     "_Harness.kt",
+    "_ComposeKit.kt",
     "_app.jar",
     "_kt_result.json",
     "prueba_extra.txt",
@@ -288,11 +290,18 @@ private fun _inspectSymbols(): List<_KtVar> {{
     try {{
         val jarFile = File("_app.jar")
         if (jarFile.exists()) {{
+            val shimSkip = setOf(
+                "Composable", "Preview", "Dp", "PaddingValues", "Color", "Modifier",
+                "Arrangement", "Alignment", "Icons", "State", "MutableState",
+                "LazyListScope", "NavKey", "NavEntry", "EntryProviderBuilder",
+                "ViewModel", "DisposableEffectResult", "DisposableEffectScope"
+            )
             JarFile(jarFile).use {{ jf ->
                 val names = jf.entries().asSequence()
                     .map {{ it.name }}
                     .filter {{ it.endsWith(".class") && !it.startsWith("_") && !it.contains("$") }}
                     .map {{ it.removeSuffix(".class").replace('/', '.') }}
+                    .filter {{ it !in shimSkip }}
                     .sorted()
                     .toList()
                 for (cn in names) {{
@@ -448,10 +457,19 @@ def execute_kotlin_in_sandbox(
 
         user_src, line_offset = prepare_kotlin_code(code, allow_top_level=allow_top_level)
         harness_src = build_kotlin_harness(mode, tests_code)
+        use_compose = needs_compose_shim(user_src, tests_code)
         (tmp / "Main.kt").write_text(user_src, encoding="utf-8")
         (tmp / "_Harness.kt").write_text(harness_src, encoding="utf-8")
+        src_files = ["Main.kt", "_Harness.kt"]
+        shim_tag = ""
+        if use_compose:
+            (tmp / "_ComposeKit.kt").write_text(COMPOSE_SHIM_KT, encoding="utf-8")
+            src_files.append("_ComposeKit.kt")
+            shim_tag = hashlib.sha256(COMPOSE_SHIM_KT.encode("utf-8")).hexdigest()[:12]
 
-        digest = hashlib.sha256(f"{tc.get('kotlin_version','')}\0{user_src}\0{harness_src}".encode("utf-8")).hexdigest()[:24]
+        digest = hashlib.sha256(
+            f"{tc.get('kotlin_version','')}\0{shim_tag}\0{user_src}\0{harness_src}".encode("utf-8")
+        ).hexdigest()[:24]
         KOTLIN_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         cached_jar = KOTLIN_CACHE_DIR / f"{digest}.jar"
         jar_to_run: Path = tmp / "_app.jar"
@@ -469,8 +487,7 @@ def execute_kotlin_in_sandbox(
                             "-cp",
                             tc["compiler_cp"],
                             "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
-                            "Main.kt",
-                            "_Harness.kt",
+                            *src_files,
                             "-no-stdlib",
                             "-cp",
                             tc["runtime_cp"],

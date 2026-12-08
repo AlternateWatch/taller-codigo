@@ -7,6 +7,8 @@ colecciones funcionales, archivos UTF-8, corrutinas suspend/async y APIs HTTP.
 
 from __future__ import annotations
 
+from courses.kotlin_android_lessons import ANDROID_LESSONS, ANDROID_MODULES, POO_TIPOS_LESSON
+
 KOTLIN_DEMO_CODE = r'''import kotlinx.coroutines.*
 
 data class Tema(val id: Int, val nombre: String)
@@ -1512,7 +1514,24 @@ CHEATSHEET = [
             {"label": "GET con HttpClient", "code": 'val req = HttpRequest.newBuilder(URI.create(url)).GET().build()\nval res = HttpClient.newHttpClient().send(req, BodyHandlers.ofString())'},
         ],
     },
+    {
+        "category": "Jetpack Compose, Nav 3 y ViewModel",
+        "items": [
+            {"label": "Estado con remember", "code": 'var texto by remember { mutableStateOf("") }\nOutlinedTextField(value = texto, onValueChange = { texto = it })'},
+            {"label": "LazyColumn con key", "code": 'LazyColumn {\n    items(lista, key = { it.id }) { item -> Text(item.nombre) }\n}'},
+            {"label": "Navigation 3 + entryProvider", "code": 'val backStack = rememberNavBackStack(HomeKey)\nNavDisplay(backStack = backStack, entryProvider = entryProvider {\n    entry<HomeKey> { Text("Inicio") }\n})'},
+            {"label": "ViewModel + StateFlow", "code": 'private val _uiState = MutableStateFlow(UiState())\nval uiState: StateFlow<UiState> = _uiState.asStateFlow()'},
+            {"label": "Side Effects", "code": 'LaunchedEffect(id) { cargar(id) }\nDisposableEffect(id) { abrir(); onDispose { cerrar() } }'},
+        ],
+    },
 ]
+
+MODULES.extend(ANDROID_MODULES)
+_insert_pos = next((i + 1 for i, l in enumerate(LESSONS) if l["id"] == "kt-08-sealed-class"), len(LESSONS))
+LESSONS.insert(_insert_pos, POO_TIPOS_LESSON)
+LESSONS.extend(ANDROID_LESSONS)
+for _idx, _lesson in enumerate(LESSONS, start=1):
+    _lesson["index"] = _idx
 
 
 def get_public_curriculum():
@@ -1545,17 +1564,17 @@ COURSE = {
     "playground_filename": "Laboratorio.kt",
     "status": "available",
     "runtime": "Kotlin 2.2 (JVM 21)",
-    "level_range": "Moderno y corrutinas",
-    "tagline": "Null Safety, data/sealed classes, colecciones, archivos, corrutinas y APIs",
+    "level_range": "Kotlin + Jetpack Compose",
+    "tagline": "Null Safety, POO, corrutinas, Jetpack Compose, Navigation 3, ViewModel y Side Effects",
     "description": (
-        "Aprende Kotlin moderno compilando en local con JDK 21 y kotlinx.coroutines: "
-        "val/var, seguridad ante nulos, when, extensiones, scope functions, data y sealed classes, "
-        "ficheros UTF-8, corrutinas async/await y peticiones HTTP."
+        "Aprende Kotlin moderno y Android con Jetpack Compose compilando en local con JDK 21: "
+        "Null Safety, POO, data/sealed classes, colecciones, corrutinas, @Composable, Modifiers, "
+        "Scaffold, State Hoisting, LazyColumn, Navigation 3 (entryProvider), ViewModel/StateFlow y Side Effects."
     ),
     "lesson_count": len(LESSONS),
     "module_count": len(MODULES),
     "estimated_minutes": sum(int("".join(ch for ch in l["duration"] if ch.isdigit()) or 7) for l in LESSONS),
-    "highlights": ["Null Safety", "when y rangos", "Extensiones", "data / sealed", "Corrutinas async", "HttpClient"],
+    "highlights": ["Null Safety", "Jetpack Compose", "State Hoisting", "LazyColumn", "Navigation 3", "ViewModel / StateFlow"],
     "theme": {
         "primary": "#E11D48",
         "primaryDeep": "#BE123C",
