@@ -5073,6 +5073,33 @@ summary:focus-visible,
   filter: brightness(0.97);
 }
 
+/* Modo examen limpio: solo enunciado del ejercicio + editor (sin teoría, apuntes, quiz ni temario) */
+.workbench.is-exam-mode {
+  grid-template-columns: 0 var(--split-left) 10px var(--split-right);
+}
+
+.workbench.is-exam-mode .sidebar,
+.workbench.is-exam-mode #lessonTheory,
+.workbench.is-exam-mode #lessonQuiz,
+.workbench.is-exam-mode #notesBox,
+.workbench.is-exam-mode .lesson-nav-footer,
+.workbench.is-exam-mode #challengeBox .help-bar,
+.workbench.is-exam-mode #hintPanel,
+.workbench.is-exam-mode #bookmarkLessonBtn,
+.workbench.is-exam-mode #lessonCompletedBadge {
+  display: none !important;
+}
+
+.workbench.is-exam-mode .lesson-header {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+}
+
+body.is-exam-active #cheatsheetBtn,
+body.is-exam-active #topbarTutorBtn {
+  display: none !important;
+}
+
 .exam-banner {
   display: flex;
   align-items: center;

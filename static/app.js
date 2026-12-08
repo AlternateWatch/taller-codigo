@@ -6277,6 +6277,7 @@ for paso, tema in enumerate(ruta, start=1):
   const examState = {
     active: false,
     items: [], // [{ lang_id, lang_name, id, index, title, passed }]
+    drafts: {}, // `${lang_id}:${id}` -> code
     currentIdx: 0,
     secondsLeft: 0,
     totalSeconds: 0,
@@ -6287,11 +6288,17 @@ for paso, tema in enumerate(ruta, start=1):
   };
 
   function setExamHelpVisibility(locked) {
+    if (el.viewLesson) el.viewLesson.classList.toggle("is-exam-mode", locked);
+    document.body.classList.toggle("is-exam-active", locked);
     const helpBar = document.querySelector("#challengeBox .help-bar");
     if (helpBar) helpBar.hidden = locked;
-    if (locked && el.hintPanel) {
-      el.hintPanel.hidden = true;
-      el.hintPanel.innerHTML = "";
+    if (locked) {
+      closeCheatsheet();
+      closeTutorDrawer();
+      if (el.hintPanel) {
+        el.hintPanel.hidden = true;
+        el.hintPanel.innerHTML = "";
+      }
     }
   }
 
@@ -6326,12 +6333,28 @@ for paso, tema in enumerate(ruta, start=1):
 
   async function jumpExamItem(idx) {
     if (!examState.active || idx < 0 || idx >= examState.items.length) return;
+    // Guardar borrador del ejercicio actual del examen sin pisar savedCode normal
+    const prev = examState.items[examState.currentIdx];
+    if (prev && el.codeEditor && currentLesson()?.id === prev.id) {
+      examState.drafts[`${prev.lang_id}:${prev.id}`] = el.codeEditor.value;
+    }
+
     examState.currentIdx = idx;
     const item = examState.items[idx];
     if (state.activeLangId !== item.lang_id) {
       await loadCourse(item.lang_id);
     }
     selectLesson(item.id);
+    const lesson = currentLesson();
+    if (lesson && el.codeEditor) {
+      const key = `${item.lang_id}:${item.id}`;
+      el.codeEditor.value = examState.drafts[key] !== undefined ? examState.drafts[key] : lesson.starter_code;
+      lessonEditorCtrl.setErrorLine(null);
+      lessonEditorCtrl.render();
+      el.codeEditor.scrollTop = 0;
+      lessonEditorCtrl.syncScroll();
+      updateModifiedDot();
+    }
     setView("lesson");
     setExamHelpVisibility(true);
     renderExamBanner();
@@ -6359,8 +6382,11 @@ for paso, tema in enumerate(ruta, start=1):
     clearInterval(examState.timerId);
     examState.timerId = null;
     examState.active = false;
+    examState.drafts = {};
     setExamHelpVisibility(false);
     renderExamBanner();
+    const curL = currentLesson();
+    if (curL) selectLesson(curL.id);
 
     const total = examState.items.length || 1;
     const passed = examState.items.filter((it) => it.passed).length;
@@ -6433,7 +6459,9 @@ for paso, tema in enumerate(ruta, start=1):
     }));
 
     examState.items = chosen;
+    examState.drafts = {};
     examState.currentIdx = 0;
+    examState.count = 3;
     examState.totalSeconds = examState.minutes * 60;
     examState.secondsLeft = examState.totalSeconds;
     examState.active = true;
@@ -6460,7 +6488,7 @@ for paso, tema in enumerate(ruta, start=1):
     el.modalBackdrop.hidden = false;
     el.examModal.hidden = false;
     el.examModalTitle.textContent = "Modo examen cronometrado";
-    el.examModalSub.textContent = `Sin pistas ni solución visible hasta entregar. Mejor marca: ${(state.examBest || 0).toFixed(1)}/10.`;
+    el.examModalSub.textContent = `3 ejercicios sin teoría, apuntes, pistas ni solución. Mejor marca: ${(state.examBest || 0).toFixed(1)}/10.`;
 
     const langBtns = [
       { id: "all", label: "Mix de todos", color: "#2058EC" },
@@ -6472,21 +6500,15 @@ for paso, tema in enumerate(ruta, start=1):
     el.examModalBody.innerHTML = `
       <div class="exam-setup-grid">
         <div class="exam-section">
-          <div class="exam-section-label">1. Lenguaje del examen</div>
+          <div class="exam-section-label">1. Lenguaje del examen (3 ejercicios al azar)</div>
           <div id="examScopeChoices" class="exam-choice-row"></div>
         </div>
-        <div class="exam-row-split">
-          <div class="exam-section">
-            <div class="exam-section-label">2. Número de ejercicios</div>
-            <div id="examCountChoices" class="exam-choice-row"></div>
-          </div>
-          <div class="exam-section">
-            <div class="exam-section-label">3. Tiempo límite</div>
-            <div id="examTimeChoices" class="exam-choice-row"></div>
-          </div>
+        <div class="exam-section">
+          <div class="exam-section-label">2. Tiempo límite</div>
+          <div id="examTimeChoices" class="exam-choice-row"></div>
         </div>
         <div class="exam-footer-actions">
-          <button id="examStartNowBtn" class="btn-grade exam-start-cta" type="button">Comenzar examen</button>
+          <button id="examStartNowBtn" class="btn-grade exam-start-cta" type="button">Comenzar examen (3 ejercicios)</button>
           ${examState.active ? '<button id="examResumeBtn" class="secondary-btn" type="button">Volver al examen en curso</button>' : ""}
         </div>
       </div>
@@ -6503,19 +6525,6 @@ for paso, tema in enumerate(ruta, start=1):
         openExamModal();
       });
       scopeHost.appendChild(btn);
-    });
-
-    const countHost = document.getElementById("examCountChoices");
-    [3, 5].forEach((n) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `exam-choice-btn${examState.count === n ? " is-active" : ""}`;
-      btn.textContent = `${n} ejercicios`;
-      btn.addEventListener("click", () => {
-        examState.count = n;
-        openExamModal();
-      });
-      countHost.appendChild(btn);
     });
 
     const timeHost = document.getElementById("examTimeChoices");
@@ -7087,8 +7096,12 @@ for paso, tema in enumerate(ruta, start=1):
       onChange: (val) => {
         const lesson = currentLesson();
         if (lesson) {
-          langProg().savedCode[lesson.id] = val;
-          saveStorage();
+          if (examState.active) {
+            examState.drafts[`${state.activeLangId}:${lesson.id}`] = val;
+          } else {
+            langProg().savedCode[lesson.id] = val;
+            saveStorage();
+          }
           updateModifiedDot();
         }
       },
@@ -7126,8 +7139,12 @@ for paso, tema in enumerate(ruta, start=1):
       onChange: (val) => {
         const lesson = currentLesson();
         if (lesson) {
-          langProg().savedCode[lesson.id] = val;
-          saveStorage();
+          if (examState.active) {
+            examState.drafts[`${state.activeLangId}:${lesson.id}`] = val;
+          } else {
+            langProg().savedCode[lesson.id] = val;
+            saveStorage();
+          }
           updateModifiedDot();
         }
       },
