@@ -64,26 +64,31 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "Kotlin distingue entre referencias inmutables (val, de solo lectura, como const/final) y mutables (var). Por convención usa siempre val salvo que necesites reasignar la variable. No hace falta punto y coma al final de línea."
+                "text": "En Kotlin declaras variables con `val` (valor fijo, no se puede reasignar después) o `var` (variable que sí puede cambiar). Usa siempre `val` por defecto y recurre a `var` solo cuando de verdad necesites modificar el valor. Además, Kotlin tiene inferencia de tipos: si escribes `val edad = 25`, deduce automáticamente que es `Int` sin que tengas que escribir `: Int`."
+            },
+            {
+                "type": "p",
+                "text": "Para meter variables o cálculos dentro de un texto usa plantillas con `$` (sin concatenar con `+`). Y si una función solo calcula y devuelve una expresión, puedes escribirla con `=` en lugar de llaves `{ return ... }`."
             },
             {
                 "type": "table",
-                "headers": ["Sintaxis", "Significado", "Ejemplo"],
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ["val", "Referencia inmutable (preferida)", "val iva = 0.21"],
-                    ["var", "Referencia reasignable", "var contador = 0"],
-                    ["$nombre", "Inserta variable en un String", "\"Hola, $nombre\""],
-                    ["${expr}", "Evalúa cualquier expresión en String", "\"Total: ${a * b}\""],
+                    ["val", "Guarda un valor fijo (solo lectura, preferido)", "val iva = 0.21"],
+                    ["var", "Guarda un valor que puede cambiar", "var contador = 0"],
+                    ["$nombre", "Inserta el valor de una variable en un String", "\"Hola, $nombre\""],
+                    ["${expr}", "Calcula una expresión o separa una variable pegada a texto", "\"${unidades}x $producto\""],
+                    [".roundToInt()", "Redondea un Double al entero más cercano (requiere kotlin.math)", "(12.345 * 100.0).roundToInt() / 100.0"],
                 ]
             },
             {
                 "type": "code",
-                "label": "Función de expresión única y redondeo",
-                "code": 'import kotlin.math.roundToInt\n\nval producto = "Teclado"\nval precio = 49.90\nprintln("$producto cuesta $precio EUR")\n\nfun redondear2(x: Double): Double =\n    (x * 100.0).roundToInt() / 100.0'
+                "label": "Variables, plantillas y función corta con =",
+                "code": 'import kotlin.math.roundToInt\n\nval producto = "Teclado"\nval precio = 49.90\nprintln("$producto cuesta $precio EUR")\n\n// Multiplicar por 100, redondear al entero y dividir por 100.0 deja 2 decimales\nfun redondear2(x: Double): Double =\n    (x * 100.0).roundToInt() / 100.0'
             },
             {
                 "type": "tip",
-                "text": "Si el compilador te muestra «val cannot be reassigned», te está protegiendo de una mutación accidental."
+                "text": "Cuando una variable va pegada a texto sin espacio (como `${unidades}x`), usa llaves `${...}` para que Kotlin sepa dónde termina el nombre de la variable."
             }
         ],
         "quiz": {
@@ -155,16 +160,31 @@ check("crearResumen sigue el formato '{unidades}x {producto}: {total} EUR'", res
         "theory": [
             {
                 "type": "p",
-                "text": "En Kotlin un String normal NUNCA puede ser null. Si un valor puede faltar (por ejemplo un campo opcional de una API), debes declararlo explícitamente con ? (String?). El compilador te obliga a manejar el nulo con llamada segura (?.) y operador Elvis (?:)."
+                "text": "En muchos lenguajes cualquier variable puede ser `null` por sorpresa y provocar un fallo en ejecución (`NullPointerException`). En Kotlin, un `String` normal NUNCA puede ser `null`. Si un dato puede faltar, tienes que marcar su tipo con `?` (por ejemplo `String?`) y el compilador te obliga a tratar ese posible nulo."
+            },
+            {
+                "type": "p",
+                "text": "Para trabajar con tipos anulables sin escribir mil `if (x != null)` se combinan dos operadores: la llamada segura `?.` (solo ejecuta el método si NO es `null`; si es `null`, devuelve `null`) y el operador Elvis `?:` (se llama así porque girado parece el tupé de Elvis: si lo de la izquierda es `null`, devuelve el valor alternativo de la derecha, o incluso hace `return`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Operador / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Tipo?", "Permite que la variable guarde null además de un valor", "val apodo: String? = null"],
+                    ["x?.metodo()", "Ejecuta metodo() solo si x no es null; si x es null, devuelve null", "apodo?.trim()"],
+                    ["izq ?: der", "Operador Elvis: si izq es null, usa der (valor por defecto o return)", "apodo ?: \"Invitado\""],
+                    ["takeIf { cond }", "Devuelve el valor si cumple la condición; si no, devuelve null", "texto.takeIf { it.isNotEmpty() }"],
+                    ["substringAfter('@')", "Devuelve el texto que hay después del carácter indicado", "\"a@b.es\".substringAfter('@') // \"b.es\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "Encadenar ?. y ?:",
-                "code": 'val apodo: String? = null\n\n// Si apodo es null, apodo?.trim() devuelve null y Elvis aporta "Invitado"\nval visible: String = apodo?.trim()?.ifEmpty { null } ?: "Invitado"\nprintln(visible)  // Invitado'
+                "label": "Paso a paso con ?., takeIf y Elvis ?:",
+                "code": 'val apodo: String? = "   "\n\n// 1) apodo?.trim() -> "" (si fuera null, aquí ya daría null)\n// 2) .takeIf { it.isNotEmpty() } -> como "" está vacío, devuelve null\n// 3) ?: "Invitado" -> al recibir null por la izquierda, elige "Invitado"\nval visible: String = apodo?.trim()?.takeIf { it.isNotEmpty() } ?: "Invitado"\nprintln(visible)  // Invitado\n\n// Elvis también sirve para salir antes de una función si falta un dato:\nfun longitud(texto: String?): Int {\n    val seguro = texto ?: return 0\n    return seguro.length\n}'
             },
             {
                 "type": "warn",
-                "text": "Evita el operador !! (not-null assertion): desactiva la seguridad de Kotlin y lanza NullPointerException si llega un null."
+                "text": "Evita el operador `!!` (por ejemplo `apodo!!.length`): le dice al compilador «confía en mí, no es null» y, si llega un `null`, tu programa se rompe al instante con `NullPointerException`."
             }
         ],
         "quiz": {
@@ -241,16 +261,27 @@ check("dominioEmail devuelve 'desconocido' si es null o no tiene '@'",
         "theory": [
             {
                 "type": "p",
-                "text": "En Kotlin tanto if como when son expresiones: devuelven un valor que puedes asignar o retornar directamente. Con el operador in puedes comprobar rangos inclusivos (0.0..4.99) o listas de valores."
+                "text": "En Kotlin `when` sustituye tanto al `switch` clásico como a las cadenas largas de `if / else if`. Además, `when` es una expresión: evalúa las ramas de arriba abajo, ejecuta la primera que se cumpla y devuelve su resultado directamente (puedes guardarlo en un `val` o devolverlo con `= when`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Forma / operador", "Cuándo usarla", "Ejemplo"],
+                "rows": [
+                    ["when (x) { ... }", "Compara una misma variable x contra valores o rangos", "when (nota) { in 5.0..<7.0 -> \"Aprobado\" }"],
+                    ["when { ... }", "Sin paréntesis: cada rama es una condición booleana libre", "when { peso <= 0 -> 0; else -> 9 }"],
+                    ["a..b", "Rango inclusivo (incluye tanto a como b)", "nota in 9.0..10.0"],
+                    ["a..<b", "Rango semiabierto (incluye a, excluye b)", "nota in 5.0..<7.0"],
+                    ["else -> ...", "Rama por defecto si no se cumplió ninguna anterior", "else -> \"Otros\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "when como expresión con rangos",
-                "code": 'fun tarifaEnvio(pesoKg: Double): Int = when {\n    pesoKg <= 0 -> 0\n    pesoKg <= 2.0 -> 4\n    pesoKg <= 10.0 -> 9\n    else -> 15\n}'
+                "label": "when sin argumento (condiciones libres) y con rangos",
+                "code": 'fun tarifaEnvio(pesoKg: Double): Int = when {\n    pesoKg <= 0 -> 0\n    pesoKg <= 2.0 -> 4\n    pesoKg <= 10.0 -> 9\n    else -> 15\n}\n\n// Cuando usas when como expresión, "else" es obligatorio salvo que cubras todos los casos'
             },
             {
                 "type": "tip",
-                "text": "También puedes usar rangos con ..< (rango semiabierto, exclusivo por la derecha): nota in 5.0..<7.0 incluye 5.0 y excluye 7.0."
+                "text": "Las ramas de `when` se comprueban en orden y se detienen en la primera que coincida (no hace falta `break`). Por eso conviene poner los casos de error o los rangos más pequeños primero."
             }
         ],
         "quiz": {
@@ -324,16 +355,29 @@ check("9.0..10.0 -> 'Sobresaliente'", clasificarNota(9.0) == "Sobresaliente" && 
         "theory": [
             {
                 "type": "p",
-                "text": "Kotlin permite dar valores por defecto a cualquier parámetro y llamar usando el nombre del argumento (calcularDescuento(precio = 80.0, porcentaje = 25)). Además, la función estándar require(condicion) { \"mensaje\" } lanza IllegalArgumentException si falla una precondición."
+                "text": "En Kotlin puedes asignar un valor por defecto a cualquier parámetro (`porcentaje: Double = 10.0`): si quien llama omite ese argumento, se usa el valor por defecto. También puedes pasar argumentos por nombre (`calcularDescuento(precio = 80.0, porcentaje = 25.0)`) para que la llamada se lea como una frase."
+            },
+            {
+                "type": "p",
+                "text": "Para proteger tus funciones contra datos inválidos (como un precio negativo), Kotlin incluye `require(condicion) { \"mensaje\" }`. Si la condición es `true`, sigue adelante; si es `false`, detiene la función lanzando `IllegalArgumentException` con tu mensaje."
+            },
+            {
+                "type": "table",
+                "headers": ["Recurso", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["param: Tipo = valor", "Hace opcional el parámetro con un valor por defecto", "fun desc(p: Double, pct: Double = 10.0)"],
+                    ["nombre = valor", "Argumento nombrado al llamar (más legible y sin depender del orden)", "desc(precio = 80.0, porcentaje = 25.0)"],
+                    ["require(cond) { msg }", "Valida argumentos; lanza IllegalArgumentException si cond es false", "require(precio >= 0.0) { \"Negativo\" }"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Validar argumentos con require()",
-                "code": 'fun reservar(plazas: Int, tarifa: Double = 12.0): Double {\n    require(plazas > 0) { "Debes reservar al menos 1 plaza" }\n    require(tarifa >= 0.0) { "La tarifa no puede ser negativa" }\n    return plazas * tarifa\n}'
+                "label": "Parámetro por defecto + validación con require()",
+                "code": 'fun reservar(plazas: Int, tarifa: Double = 12.0): Double {\n    require(plazas > 0) { "Debes reservar al menos 1 plaza" }\n    require(tarifa >= 0.0) { "La tarifa no puede ser negativa" }\n    return plazas * tarifa\n}\n\nreservar(3)                      // usa tarifa = 12.0 -> 36.0\nreservar(plazas = 2, tarifa = 15.0) // -> 30.0'
             },
             {
                 "type": "tip",
-                "text": "La lambda de require(...) { \"mensaje\" } solo se evalúa cuando la condición falla, evitando construir textos innecesarios."
+                "text": "El texto de `require(...) { \"mensaje\" }` va entre llaves `{ }` porque es un bloque que solo se ejecuta si la validación falla."
             }
         ],
         "quiz": {
@@ -402,16 +446,27 @@ check("Lanza IllegalArgumentException ante precio negativo o porcentaje > 100", 
         "theory": [
             {
                 "type": "p",
-                "text": "Una función de extensión permite escribir \"Hola Mundo\".aSlug() como si fuera un método nativo de String. Dentro de la función, this es el valor receptor (y se puede omitir al llamar a sus métodos)."
+                "text": "Una función de extensión te permite añadir un método nuevo a un tipo ya existente (como `String` o `Int`) sin modificar su código original ni crear subclases. Se declara poniendo el tipo delante del punto: `fun String.miMetodo()`. Dentro de la función, `this` es el objeto sobre el que se llamó (y puedes omitir `this.` al usar sus propiedades como `length` o `trim()`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Método de String", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["replace(Regex(\"[,.!?]\"), \"\")", "Elimina cualquier carácter que esté dentro de los corchetes", "\"Hola!\".replace(Regex(\"[,.!?]\"), \"\") // \"Hola\""],
+                    ["split(Regex(\"\\\\s+\"))", "Corta el texto por uno o más espacios seguidos y devuelve una lista", "\"a   b\".split(Regex(\"\\\\s+\")) // [\"a\", \"b\"]"],
+                    ["joinToString(\"-\")", "Une una lista de textos poniendo el separador entre medias", "listOf(\"a\", \"b\").joinToString(\"-\") // \"a-b\""],
+                    ["\"*\".repeat(n)", "Repite un texto n veces", "\"*\".repeat(4) // \"****\""],
+                    ["takeLast(n)", "Devuelve los últimos n caracteres del texto", "\"123456\".takeLast(4) // \"3456\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "Extender String y Int",
-                "code": 'fun String.contarPalabras(): Int =\n    trim().split(Regex("\\\\s+")).count { it.isNotEmpty() }\n\nfun Int.esPar(): Boolean = this % 2 == 0\n\nprintln("Kotlin es genial".contarPalabras())  // 3\nprintln(42.esPar())                           // true'
+                "label": "Cómo se declara y se llama una función de extensión",
+                "code": '// "String." delante del nombre significa: añado este método a cualquier String\nfun String.contarPalabras(): Int =\n    trim().split(Regex("\\\\s+")).count { it.isNotEmpty() }\n\n// Aquí "this" es el número Int (por ejemplo 42)\nfun Int.esPar(): Boolean = this % 2 == 0\n\nprintln("Kotlin es genial".contarPalabras())  // 3\nprintln(42.esPar())                           // true'
             },
             {
                 "type": "tip",
-                "text": "Gran parte de la biblioteca estándar de Kotlin (.filter, .map, .readText, .lowercase) está construida como funciones de extensión sobre Java."
+                "text": "Aunque se escriban con punto (`\"hola\".aSlug()`), las extensiones no modifican la clase `String`: el compilador las traduce a funciones normales que reciben el `String` como primer parámetro."
             }
         ],
         "quiz": {
@@ -484,25 +539,29 @@ check("ocultarParcial oculta todo si length <= 4", "123".ocultarParcial() == "**
         "theory": [
             {
                 "type": "p",
-                "text": "Kotlin incluye funciones de alcance muy usadas en Android y backend. Las tres más frecuentes en el día a día son let, apply y also."
+                "text": "Las scope functions (funciones de alcance) son bloques cortos que ejecutan código sobre un objeto sin tener que repetir su nombre en cada línea. Las tres que verás constantemente en Kotlin y Android son `let`, `apply` y `also`."
+            },
+            {
+                "type": "p",
+                "text": "La diferencia entre ellas son solo dos cosas: cómo llamas al objeto dentro de las llaves (`this` o `it`) y qué devuelve el bloque al terminar (el propio objeto o el resultado de la última línea)."
             },
             {
                 "type": "table",
-                "headers": ["Función", "Referencia", "Qué devuelve", "Uso típico"],
+                "headers": ["Función", "Cómo accedes al objeto", "Qué devuelve", "Para qué se usa"],
                 "rows": [
-                    ["let", "it", "Resultado de la lambda", "Ejecutar algo solo si x != null (x?.let { ... })"],
-                    ["apply", "this", "El propio objeto", "Configurar propiedades al construir un objeto"],
-                    ["also", "it", "El propio objeto", "Efectos secundarios (logs, auditoría) en medio de una cadena"],
+                    ["let", "it", "La última línea del bloque", "Transformar un valor o ejecutar código solo si no es null (x?.let { ... })"],
+                    ["apply", "this (se puede omitir)", "El propio objeto", "Configurar propiedades justo al crear un objeto"],
+                    ["also", "it", "El propio objeto", "Hacer un paso extra (ej. imprimir un log) sin cambiar el valor"],
                 ]
             },
             {
                 "type": "code",
-                "label": "Configurar con apply y transformar con let",
-                "code": 'val cfg = ConfigConexion().apply {\n    host = "127.0.0.1"\n    puerto = 5432\n}\nval texto = token?.let { "Bearer $it" } ?: "Sin token"'
+                "label": "apply para configurar y ?.let para transformar si no es null",
+                "code": '// apply: dentro de las llaves modificas las propiedades del objeto y te devuelve el objeto\nval cfg = ConfigConexion().apply {\n    host = "127.0.0.1"\n    puerto = 5432\n}\n\n// ?.let: si token es null, no entra y devuelve null; si tiene valor, "it" es ese token\nval cabecera: String? = token?.trim()?.takeIf { it.isNotEmpty() }?.let { "Bearer $it" }'
             },
             {
                 "type": "tip",
-                "text": "No anides varios let/apply seguidos si reduce la legibilidad: un if claro siempre gana a tres it anidados."
+                "text": "Si dentro de `apply` un parámetro de tu función tiene el mismo nombre que una propiedad de la clase (por ejemplo `host`), usa `this.host = host` para diferenciar la propiedad del parámetro."
             }
         ],
         "quiz": {
@@ -592,16 +651,26 @@ check("cabeceraAuth devuelve null ante null o blanco", cabeceraAuth(null) == nul
         "theory": [
             {
                 "type": "p",
-                "text": "Una data class en Kotlin es el equivalente directo a un record de C#. Genera equals(), hashCode(), toString(), copy() y las funciones componentN() que permiten desestructurar sus campos."
+                "text": "Cuando creas una clase cuyo objetivo principal es guardar datos (un usuario, un producto, un pedido), añades `data` delante de `class`. Con esa sola palabra, Kotlin genera automáticamente código que normalmente tendrías que escribir a mano."
+            },
+            {
+                "type": "table",
+                "headers": ["Qué genera data class", "Para qué sirve en la práctica", "Ejemplo"],
+                "rows": [
+                    ["equals() y hashCode()", "Compara dos objetos por sus datos, no por si ocupan la misma memoria", "Punto(1, 2) == Punto(1, 2) // true"],
+                    ["toString()", "Imprime un texto legible con los campos en vez de una dirección rara", "Usuario(id=1, nombre=Elena)"],
+                    ["copy(...)", "Crea una copia cambiando solo los campos que indiques (sin tocar el original)", "u1.copy(activo = false)"],
+                    ["Desestructuración", "Saca las propiedades en variables sueltas por orden", "val (id, nombre) = u1"],
+                ]
             },
             {
                 "type": "code",
-                "label": "copy() y desestructuración",
-                "code": 'data class Usuario(val id: Int, val nombre: String, val activo: Boolean = true)\n\nval u1 = Usuario(1, "Elena")\nval u2 = u1.copy(activo = false)     // copia inmutable\nval (id, nombre) = u1                // desestructuración\nprintln("$id -> $nombre (igual=${u1 == u2})")'
+                "label": "Crear, copiar sin mutar y desestructurar",
+                "code": 'data class Usuario(val id: Int, val nombre: String, val activo: Boolean = true)\n\nval u1 = Usuario(1, "Elena")\nval u2 = u1.copy(activo = false)   // u1 sigue teniendo activo = true\nval (id, nombre) = u1              // extrae id = 1 y nombre = "Elena"\nprintln("$id -> $nombre (iguales=${u1 == u2})")'
             },
             {
                 "type": "tip",
-                "text": "Usa val en todas las propiedades de tus data class para que funcionen de forma predecible en Jetpack Compose, Sets y claves de Map."
+                "text": "Declara las propiedades de una `data class` con `val` (inmutables) y usa `copy()` cuando necesites un cambio: así evitas modificar un objeto por accidente en otra parte del programa."
             }
         ],
         "quiz": {
@@ -685,16 +754,26 @@ check("Valida cantidad > 0 con IllegalArgumentException", err, "Usa require(cant
         "theory": [
             {
                 "type": "p",
-                "text": "Es uno de los patrones más queridos de Kotlin (esencial en Android/Compose y backends). Un sealed interface restringe todas sus implementaciones posibles al mismo paquete. Así, un when no necesita else y el compilador te avisa si olvidas tratar un estado nuevo."
+                "text": "Un `sealed interface` (interfaz sellada) define una lista cerrada de posibles estados o resultados: por ejemplo, una pantalla solo puede estar *Cargando*, en *Éxito* (con datos) o en *Error* (con un mensaje). Como el compilador conoce todas las variantes posibles, cuando haces un `when (estado)` no necesitas `else` y te avisará con un error si olvidas tratar algún caso."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza", "Qué significa", "Cuándo usarla"],
+                "rows": [
+                    ["sealed interface", "Tipo padre cerrado: nadie fuera puede añadir variantes sorpresa", "Modelar estados de UI o respuestas de red"],
+                    ["data object", "Variante sin datos (una única instancia compartida)", "Estados vacíos como Cargando o Inactivo"],
+                    ["data class", "Variante que sí lleva datos dentro", "Exito(val items) o Fallo(val codigo, val msg)"],
+                    ["is Tipo", "Comprueba si el valor es de esa variante y te deja leer sus campos", "is Resultado.Error -> r.mensaje"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Smart cast automático dentro de when",
-                "code": 'sealed interface Resultado {\n    data object Cargando : Resultado\n    data class Exito(val datos: List<String>) : Resultado\n    data class Error(val mensaje: String) : Resultado\n}\n\nfun describir(r: Resultado): String = when (r) {\n    Resultado.Cargando -> "Cargando..."\n    is Resultado.Exito -> "${r.datos.size} elementos"\n    is Resultado.Error -> "Fallo: ${r.mensaje}"\n}'
+                "label": "when exhaustivo con smart cast automático",
+                "code": 'sealed interface Resultado {\n    data object Cargando : Resultado\n    data class Exito(val datos: List<String>) : Resultado\n    data class Error(val mensaje: String) : Resultado\n}\n\nfun describir(r: Resultado): String = when (r) {\n    Resultado.Cargando -> "Cargando..."              // data object va sin "is"\n    is Resultado.Exito -> "${r.datos.size} elementos" // aquí r ya es Exito\n    is Resultado.Error -> "Fallo: ${r.mensaje}"       // aquí r ya es Error\n}'
             },
             {
                 "type": "tip",
-                "text": "Fíjate en el smart cast: tras `is Resultado.Error`, Kotlin ya sabe que `r` tiene la propiedad `.mensaje` sin hacer cast manual."
+                "text": "Fíjate en el *smart cast*: en cuanto escribes `is Resultado.Error`, Kotlin ya sabe que `r` es un `Error` y te deja escribir `r.mensaje` directamente sin hacer ninguna conversión manual."
             }
         ],
         "quiz": {
@@ -775,16 +854,28 @@ check("Fallo -> 'Error codigo: mensaje'", describirEstado(EstadoUi.Fallo(500, "C
         "theory": [
             {
                 "type": "p",
-                "text": "En Kotlin listOf() y mapOf() son de solo lectura por defecto (si necesitas mutarlas usas mutableListOf() / mutableMapOf()). Sus operadores funcionales permiten encadenar filtros, ordenaciones y agrupaciones sin bucles verbosos."
+                "text": "En Kotlin las listas y mapas son de solo lectura por defecto (`listOf()`, `mapOf()`): no tienen `.add()`. Si necesitas modificarlos usas `mutableListOf()` o `mutableMapOf()`. En lugar de escribir bucles `for` largos, puedes encadenar operaciones que transforman la colección paso a paso."
+            },
+            {
+                "type": "table",
+                "headers": ["Operación", "Qué devuelve", "Ejemplo"],
+                "rows": [
+                    ["filter { cond }", "Lista solo con los elementos que cumplen la condición", "pedidos.filter { it.pagado }"],
+                    ["sortedByDescending { campo }", "Lista ordenada de mayor a menor según ese campo", ".sortedByDescending { it.importe }"],
+                    ["take(n)", "Se queda con los primeros n elementos", ".take(2)"],
+                    ["map { expr }", "Transforma cada elemento en otro valor", ".map { it.cliente }"],
+                    ["groupBy { clave }", "Agrupa en un Map<Clave, List<Elemento>>", ".groupBy { it.cliente }"],
+                    ["mapValues { (k, v) -> ... }", "Transforma cada valor de un Map conservando sus claves", ".mapValues { (_, l) -> l.sumOf { it.importe } }"],
+                ]
             },
             {
                 "type": "code",
-                "label": "groupBy + mapValues + sumOf",
-                "code": 'val porCliente: Map<String, Double> = pedidos\n    .filter { it.pagado }\n    .groupBy { it.cliente }\n    .mapValues { (_, lista) -> lista.sumOf { it.importe } }'
+                "label": "Encadenar filter, groupBy, mapValues y sumOf",
+                "code": '// En una lambda de 1 parámetro, "it" es el elemento actual.\n// En mapValues, (_, lista) ignora la clave con "_" y usa solo la lista agrupada.\nval porCliente: Map<String, Double> = pedidos\n    .filter { it.pagado }\n    .groupBy { it.cliente }\n    .mapValues { (_, lista) -> lista.sumOf { it.importe } }'
             },
             {
                 "type": "tip",
-                "text": "Cuando una lambda tiene un único parámetro, Kotlin te regala el nombre implícito `it`."
+                "text": "El guion bajo `_` en `(_, lista)` indica «esta variable no la necesito». Es muy común cuando recorres entradas de un `Map` y solo te interesa el valor."
             }
         ],
         "quiz": {
@@ -886,16 +977,25 @@ check("Redondea 0.1 + 0.2 == 0.3", totalesPorCliente(listOf(Pedido("A", 0.1, tru
         "theory": [
             {
                 "type": "p",
-                "text": "Kotlin convierte la lectura de archivos de Java en una sola línea limpia usando UTF-8 por defecto. File(ruta).readLines() lee archivos pequeños y File(ruta).useLines { seq -> ... } hace streaming cerrando automáticamente el recurso (equivalente a with open / using)."
+                "text": "Para trabajar con archivos en Kotlin se usa `java.io.File`, al que Kotlin le añade métodos muy cómodos (y en UTF-8 por defecto). Antes de leer un archivo que podría no existir, comprueba `file.exists()` para evitar una excepción."
+            },
+            {
+                "type": "table",
+                "headers": ["Método de File", "Qué hace", "Cuándo usarlo"],
+                "rows": [
+                    ["file.exists()", "Devuelve true si el archivo existe en disco", "Antes de intentar leerlo"],
+                    ["file.readLines()", "Lee todas las líneas de golpe en una List<String>", "Archivos pequeños o medianos"],
+                    ["file.useLines { seq -> ... }", "Lee línea a línea (Sequence) y cierra el archivo al terminar", "Archivos grandes para no llenar la memoria"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Leer y filtrar con useLines",
-                "code": 'import java.io.File\n\nval limpias = File("tareas.txt").useLines { lineas ->\n    lineas.map { it.trim() }\n          .filter { it.isNotEmpty() }\n          .toList()\n}'
+                "label": "Comprobar existencia y leer línea a línea con useLines",
+                "code": 'import java.io.File\n\nval file = File("tareas.txt")\nif (file.exists()) {\n    // useLines cierra el archivo automáticamente al salir de las llaves\n    val limpias = file.useLines(Charsets.UTF_8) { lineas ->\n        lineas.map { it.trim() }\n              .filter { it.isNotEmpty() }\n              .toList() // convierte la secuencia en List antes de cerrar el archivo\n    }\n}'
             },
             {
                 "type": "tip",
-                "text": "Abre la pestaña «Archivos y API» para ver el archivo real tareas.txt de tu carpeta de trabajo."
+                "text": "Abre la pestaña «Archivos y API» para ver el archivo real `tareas.txt` de tu carpeta de práctica. Recuerda llamar a `.toList()` dentro de `useLines` porque al salir del bloque el archivo se cierra."
             }
         ],
         "quiz": {
@@ -966,16 +1066,27 @@ check("Archivo inexistente devuelve lista vacía", cargarTareas("no_existe_kt.tx
         "theory": [
             {
                 "type": "p",
-                "text": "A diferencia de C# donde debes preocuparte de la coma regional en decimal.Parse, toDoubleOrNull() en Kotlin siempre usa punto decimal y devuelve null en lugar de lanzar excepción si la celda está corrupta."
+                "text": "Un archivo CSV es texto plano donde cada fila tiene columnas separadas por comas (y la primera línea suele ser la cabecera). Al leer datos reales, alguna celda puede venir mal escrita (como `\"N/A\"` en vez de un número). En vez de usar `toDouble()` (que rompería el programa), usa `toDoubleOrNull()` y `toIntOrNull()`, que devuelven `null` si el texto no es un número válido."
+            },
+            {
+                "type": "table",
+                "headers": ["Herramienta", "Qué hace", "Ejemplo"],
+                "rows": [
+                    [".drop(1)", "Descarta el primer elemento de una lista (ideal para saltar la cabecera)", "File(ruta).readLines().drop(1)"],
+                    [".split(',')", "Divide una línea en lista de columnas", "val cols = linea.split(',')"],
+                    ["toDoubleOrNull() / toIntOrNull()", "Convierte texto a número (con punto decimal) o devuelve null si falla", "cols[1].trim().toDoubleOrNull()"],
+                    ["?: continue", "Si lo de la izquierda es null, salta a la siguiente vuelta del bucle", "val p = cols[1].toDoubleOrNull() ?: continue"],
+                    ["writeText / appendText", "writeText crea o sobrescribe el archivo; appendText añade al final", "File(\"resumen.txt\").writeText(texto)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "writeText (sobrescribe) vs appendText (añade)",
-                "code": 'import java.io.File\n\nFile("diario.txt").appendText("[INFO] Nueva entrada\\n", Charsets.UTF_8)\nFile("resumen.txt").writeText("Total: 150.0 EUR\\n", Charsets.UTF_8)'
+                "label": "Saltar filas corruptas con Elvis y escribir resultados",
+                "code": 'import java.io.File\n\nfor (linea in File("ventas.csv").readLines(Charsets.UTF_8).drop(1)) {\n    val cols = linea.split(\',\')\n    val precio = cols.getOrNull(1)?.trim()?.toDoubleOrNull() ?: continue\n    println("Precio válido: $precio")\n}\n\nFile("resumen.txt").writeText("Total: 150.0 EUR\\n", Charsets.UTF_8)'
             },
             {
                 "type": "tip",
-                "text": "Pulsa «Ejecutar» y comprueba en «Archivos y API» cómo aparece resumen.txt con etiqueta «Nuevo»."
+                "text": "Pulsa «Ejecutar» y comprueba en «Archivos y API» cómo aparece el archivo nuevo con su contenido real."
             }
         ],
         "quiz": {
@@ -1062,16 +1173,28 @@ check("Escribe filas=3 y total=137.0 en el archivo de salida",
         "theory": [
             {
                 "type": "p",
-                "text": "Las corrutinas son hilos ligerísimos de Kotlin. Una función marcada con suspend puede pausarse (por ejemplo con delay() o esperando una API) sin bloquear el hilo. Dentro de coroutineScope { ... }, async { ... } lanza trabajo concurrente y .await() recoge su resultado."
+                "text": "Una corrutina es una tarea ligera que puede pausarse mientras espera algo lento (una petición a internet, una base de datos o un `delay()`) sin bloquear el hilo del sistema. Así puedes lanzar varias tareas a la vez y que terminen en paralelo."
+            },
+            {
+                "type": "table",
+                "headers": ["Palabra clave / función", "Qué hace", "Cuándo se usa"],
+                "rows": [
+                    ["suspend fun", "Marca una función que puede pausarse sin bloquear", "Funciones que llaman a delay(), red o async"],
+                    ["runBlocking { ... }", "Puente para lanzar corrutinas desde un main() normal", "En main() o tests"],
+                    ["coroutineScope { ... }", "Crea un ámbito dentro de una suspend fun y espera a sus tareas hijas", "Para poder llamar a async { ... } dentro"],
+                    ["async { ... }", "Arranca una tarea en segundo plano y devuelve una promesa (Deferred)", "Cuando quieres lanzar trabajo en paralelo"],
+                    [".await()", "Espera a que termine un async y te devuelve su resultado", "Después de haber lanzado todos los async"],
+                    ["delay(ms)", "Pausa la corrutina X milisegundos sin bloquear el hilo", "Simular esperas o temporizadores"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Ejecutar dos llamadas en paralelo con async",
-                "code": 'import kotlinx.coroutines.*\n\nsuspend fun cargarPerfil(): Pair<String, Int> = coroutineScope {\n    val nombreDef = async { delay(100); "Elena" }\n    val puntosDef = async { delay(100); 420 }\n    // Ambas tardan ~100 ms en total, NO 200 ms\n    nombreDef.await() to puntosDef.await()\n}'
+                "label": "Lanzar dos tareas a la vez con async y recogerlas con await()",
+                "code": 'import kotlinx.coroutines.*\n\nsuspend fun cargarPerfil(): Pair<String, Int> = coroutineScope {\n    // 1) Lanzamos las dos tareas a la vez (empiezan en paralelo)\n    val nombreDef = async { delay(100); "Elena" }\n    val puntosDef = async { delay(100); 420 }\n    // 2) Ahora esperamos los dos resultados (~100 ms en total, NO 200 ms)\n    nombreDef.await() to puntosDef.await()\n}'
             },
             {
                 "type": "warn",
-                "text": "Si llamas a async { ... }.await() en la misma línea una tras otra, las ejecutas en serie en vez de en paralelo. Lanza primero ambos async y haz await() después."
+                "text": "Si escribes `async { a() }.await()` y en la línea siguiente `async { b() }.await()`, la segunda no empieza hasta que acaba la primera (en serie). Lanza siempre todos los `async` primero y llama a `.await()` después."
             }
         ],
         "quiz": {
@@ -1163,16 +1286,27 @@ check("Ejecuta realmente en paralelo (< 280 ms para dos delay(160))", elapsed < 
         "theory": [
             {
                 "type": "p",
-                "text": "Al correr sobre JDK 21, Kotlin tiene acceso directo a java.net.http.HttpClient: limpio, moderno y con soporte de códigos HTTP y cabeceras. Para no bloquear hilos en una app con corrutinas, envuélvelo en withContext(Dispatchers.IO)."
+                "text": "Como Kotlin corre sobre Java (JDK 21), puedes hacer peticiones HTTP reales usando `java.net.http.HttpClient` sin instalar ninguna librería externa. Hacer una petición siempre sigue los mismos 3 pasos: crear el cliente, construir la petición (`HttpRequest`) y enviarla para recibir la respuesta (`HttpResponse`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["HttpClient.newHttpClient()", "Crea el cliente que envía peticiones HTTP", "val client = HttpClient.newHttpClient()"],
+                    ["HttpRequest.newBuilder(URI.create(url))", "Prepara una petición GET a una URL", ".GET().build()"],
+                    ["client.send(req, BodyHandlers.ofString())", "Ejecuta la petición y lee el cuerpo como String", "resp.statusCode() y resp.body()"],
+                    ["a to b (Pair)", "Empaqueta dos valores juntos sin crear una clase", "return resp.statusCode() to resp.body()"],
+                    ["Regex(...).findAll(texto).count()", "Cuenta cuántas veces aparece un patrón en el texto", "Regex(\"\\\"titulo\\\"\\\\s*:\").findAll(body).count()"],
+                ]
             },
             {
                 "type": "code",
-                "label": "GET HTTP en Kotlin con JDK 21",
-                "code": 'import java.net.URI\nimport java.net.http.HttpClient\nimport java.net.http.HttpRequest\nimport java.net.http.HttpResponse\n\nval client = HttpClient.newHttpClient()\nval req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8765/api/mock/libros"))\n    .GET().build()\nval resp = client.send(req, HttpResponse.BodyHandlers.ofString())\nprintln("HTTP ${resp.statusCode()}: ${resp.body()}")'
+                "label": "Hacer un GET HTTP y devolver código + cuerpo en un Pair",
+                "code": 'import java.net.URI\nimport java.net.http.HttpClient\nimport java.net.http.HttpRequest\nimport java.net.http.HttpResponse\n\nval client = HttpClient.newHttpClient()\nval req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8765/api/mock/libros"))\n    .GET().build()\nval resp = client.send(req, HttpResponse.BodyHandlers.ofString(Charsets.UTF_8))\nprintln("HTTP ${resp.statusCode()}: ${resp.body()}")'
             },
             {
                 "type": "tip",
-                "text": "Puedes probar la API local desde la pestaña «Archivos y API» antes de lanzar tu código."
+                "text": "Un código `404` no lanza excepción en `HttpClient`: simplemente te devuelve `resp.statusCode() == 404`. Y si usas `HttpClient` dentro de una corrutina en una app real, envuélvelo en `withContext(Dispatchers.IO)` para no bloquear el hilo principal."
             }
         ],
         "quiz": {
@@ -1266,16 +1400,26 @@ check("contarLibrosDisponibles() == 3", n == 3, "Esperado 3, obtenido $n")
         "theory": [
             {
                 "type": "p",
-                "text": "Vas a construir un pequeño servicio real idiomático en Kotlin: recibe una lista de ciudades, consulta /api/mock/clima?ciudad=... en paralelo con async(Dispatchers.IO), codificando tildes con URLEncoder.encode(ciudad, UTF_8), modela cada resultado con un sealed interface y guarda el informe final en clima_reporte.txt."
+                "text": "En este proyecto juntas todo lo visto: recibes una lista de ciudades, consultas su clima en paralelo, guardas cada resultado en un `sealed interface` (`Ok` o `NoEncontrada`) y escribes el informe final en disco."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza clave", "Por qué hace falta", "Ejemplo"],
+                "rows": [
+                    ["URLEncoder.encode(texto, UTF_8)", "Convierte tildes y espacios para que la URL sea válida (ej. Málaga -> M%C3%A1laga)", "URLEncoder.encode(ciudad, Charsets.UTF_8)"],
+                    ["async(Dispatchers.IO) { ... }", "Lanza cada llamada HTTP en el pool de hilos pensado para red/disco", "ciudades.map { c -> async(Dispatchers.IO) { ... } }"],
+                    [".awaitAll()", "Espera a que terminen todos los async de la lista manteniendo el orden original", "deferreds.awaitAll()"],
+                    ["Regex.find(body)?.groupValues?.get(1)", "Extrae el primer grupo entre paréntesis (...) de una coincidencia", "Regex(\"\\\"temp_c\\\"\\\\s*:\\\\s*(-?\\\\d+)\").find(body)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "map + async + awaitAll()",
-                "code": 'val resultados = coroutineScope {\n    ciudades.map { ciudad ->\n        async(Dispatchers.IO) { consultarUna(ciudad) }\n    }.awaitAll()\n}'
+                "label": "Patrón map + async(Dispatchers.IO) + awaitAll()",
+                "code": 'val resultados = coroutineScope {\n    // 1) map crea una lista de tareas async lanzadas a la vez\n    ciudades.map { ciudad ->\n        async(Dispatchers.IO) { consultarUna(ciudad) }\n    }.awaitAll() // 2) espera a todas y conserva el orden de "ciudades"\n}'
             },
             {
                 "type": "tip",
-                "text": "awaitAll() espera a todas las corrutinas en paralelo y conserva el mismo orden que la lista original de ciudades."
+                "text": "Aunque una ciudad responda antes que otra, `awaitAll()` siempre devuelve la lista en el mismo orden en que venían las ciudades de entrada."
             }
         ],
         "quiz": {

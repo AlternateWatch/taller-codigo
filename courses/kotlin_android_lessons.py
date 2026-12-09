@@ -15,18 +15,18 @@ POO_TIPOS_LESSON = {
     "theory": [
         {
             "type": "p",
-            "text": "En Kotlin todas las clases son final (cerradas) por defecto para evitar herencia accidental. Para permitir herencia debes marcar la clase y los métodos sobreescribibles con open. Además, object crea un singleton real en una línea y companion object agrupa fábricas o constantes ligadas a una clase."
+            "text": "En Kotlin todas las clases son cerradas (`final`) por defecto: nadie puede heredar de ellas salvo que pongas `open` delante de la clase y de los métodos que quieras sobreescribir con `override`. Además, `object` crea un *singleton* (una única instancia compartida en toda la app) y `companion object` sirve para funciones que pertenecen a la clase (como `AlertaSistema.critica(...)`), sin tener que crear un objeto antes."
         },
         {
             "type": "table",
-            "headers": ["Concepto", "Sintaxis", "Uso habitual"],
+            "headers": ["Concepto", "Sintaxis", "Qué hace en la práctica"],
             "rows": [
-                ["Herencia explícita", "open class Base / override fun", "Extender comportamiento controlado"],
-                ["Singleton", "object Config { ... }", "Estado compartido o utilidades únicas"],
-                ["Fábrica de clase", "companion object { fun crear(...) }", "Sustituto idiomático de static en Java"],
-                ["Smart cast", "if (x is String) x.length", "El compilador convierte x automáticamente"],
-                ["Cast seguro", "val n = x as? Int ?: 0", "Devuelve null si el tipo no coincide (sin excepción)"],
-                ["Any / Unit / Nothing", "Any (raíz), Unit (sin valor), Nothing (nunca retorna)", "Jerarquía completa del sistema de tipos"],
+                ["Herencia explícita", "open class Base / override fun", "Permite que otra clase herede y cambie un método"],
+                ["Singleton", "object Config { ... }", "Crea un objeto único accesible desde cualquier sitio"],
+                ["Fábrica de clase", "companion object { fun crear(...) }", "Métodos que se llaman sobre la clase: Clase.crear(...)"],
+                ["Smart cast (is)", "if (x is String) x.length", "Comprueba el tipo y te deja usar sus propiedades sin convertirlo"],
+                ["Cast seguro (as?)", "val n = x as? Int ?: 0", "Intenta convertir al tipo; si no coincide, devuelve null en vez de fallar"],
+                ["Any / Unit / Nothing", "Any (cualquier tipo), Unit (sin retorno)", "Any es el padre de todos los tipos (como Object)"],
             ],
         },
         {
@@ -51,7 +51,7 @@ POO_TIPOS_LESSON = {
         },
         {
             "type": "tip",
-            "text": "Prefiere siempre as? + ?: antes que el cast inseguro as, que lanza ClassCastException si el tipo no coincide."
+            "text": "En un `when`, pon siempre las subclases (como `is Movil`) ANTES que su clase padre (`is Dispositivo`), porque un `Movil` también es un `Dispositivo` y entraría en la primera rama que coincida."
         },
     ],
     "quiz": {
@@ -438,11 +438,18 @@ s1.dispose(); s2.dispose()
         "theory": [
             {
                 "type": "p",
-                "text": "Compose reemplaza los antiguos LinearLayout y FrameLayout por tres contenedores componibles muy ligeros: Column (apila en vertical), Row (coloca en horizontal) y Box (superpone elementos uno encima de otro, ideal para badges o fondos). Para separar elementos usa Spacer(Modifier.height(...)) o Arrangement.spacedBy(...)."
+                "text": "En Compose colocas elementos en pantalla combinando tres contenedores básicos (`Column`, `Row` y `Box`) más `Spacer` para dejar huecos. Para estructurar una pantalla completa con barra superior o botón flotante se usa `Scaffold`."
             },
             {
-                "type": "p",
-                "text": "Scaffold es el esqueleto Material de una pantalla: reserva slots específicos para topBar, bottomBar y floatingActionButton, y entrega a su bloque content un PaddingValues (innerPadding) que SIEMPRE debes aplicar al contenedor raíz del contenido para que las barras no lo tapen."
+                "type": "table",
+                "headers": ["Componente", "Cómo coloca los hijos", "Detalle importante"],
+                "rows": [
+                    ["Column", "Uno debajo de otro (vertical)", "Usa verticalArrangement = Arrangement.spacedBy(8.dp) para separarlos"],
+                    ["Row", "Uno al lado de otro (horizontal)", "Usa horizontalArrangement = Arrangement.SpaceBetween para repartir"],
+                    ["Box", "Uno encima de otro (superpuestos)", "Ideal para badges, contadores o texto sobre imagen"],
+                    ["Spacer", "Espacio vacío de tamaño fijo", "Spacer(Modifier.height(12.dp)) o width(...)"],
+                    ["Scaffold", "Esqueleto con topBar, bottomBar y floatingActionButton", "Te pasa innerPadding para que las barras no tapen tu contenido"],
+                ],
             },
             {
                 "type": "code",
@@ -475,7 +482,7 @@ s1.dispose(); s2.dispose()
             },
             {
                 "type": "warn",
-                "text": "Olvidar aplicar Modifier.padding(innerPadding) dentro de Scaffold es uno de los errores más frecuentes: en Android real la TopAppBar taparía el primer elemento de tu pantalla."
+                "text": "Olvidar aplicar `Modifier.padding(innerPadding)` dentro de `Scaffold` es uno de los errores más frecuentes: en Android real la `TopAppBar` taparía el primer elemento de tu pantalla."
             },
         ],
         "quiz": {
@@ -583,15 +590,25 @@ s.dispose()
         "theory": [
             {
                 "type": "p",
-                "text": "Una variable local normal (var x = 0) dentro de un @Composable se reinicia en cada recomposición. Para que Compose observe un valor y lo conserve entre recomposiciones se combinan dos piezas: mutableStateOf(...) (estado observable) y remember { ... } (memoria en la composición)."
+                "text": "Cuando un dato cambia en Compose, la función `@Composable` se vuelve a ejecutar para redibujar la pantalla (a esto se le llama *recomposición*). Si guardaras un número en un `var x = 0` normal, volvería a valer `0` cada vez que se redibuja. Por eso necesitas `remember` y `mutableStateOf`."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza", "Qué hace"],
+                "rows": [
+                    ["mutableStateOf(0)", "Envuelve un valor para que Compose avise y redibuje la UI al cambiarlo"],
+                    ["remember { ... }", "Guarda el valor en memoria para que no se reinicie al redibujar"],
+                    ["var x by remember { ... }", "La palabra 'by' te deja usar x como un Int normal (en vez de x.value)"],
+                    ["State Hoisting", "Sacar el estado al padre y pasar al hijo solo el valor y las lambdas onClick"],
+                ],
             },
             {
                 "type": "p",
-                "text": "El patrón State Hoisting (elevación del estado) consiste en sacar el estado de un componente hijo y pasárselo desde el padre mediante dos parámetros: el valor actual (value: T) y un evento (onValueChange: (T) -> Unit). Así el hijo queda stateless (sin estado), fácil de probar y reutilizar. Esto implementa Flujo Unidireccional de Datos (UDF): el estado baja y los eventos suben."
+                "text": "Con *State Hoisting* (elevar el estado), el componente hijo no guarda estado propio (*stateless*): recibe el dato por parámetro y avisa al padre con funciones como `onSumar: () -> Unit`. El estado baja y los eventos suben (flujo unidireccional o UDF)."
             },
             {
                 "type": "code",
-                "label": "Padre stateful + Hijo stateless (State Hoisting)",
+                "label": "Padre stateful (guarda estado) + Hijo stateless (solo pinta y avisa)",
                 "code": (
                     '@Composable\n'
                     'fun ContadorStateless(valor: Int, onSumar: () -> Unit, onReiniciar: () -> Unit) {\n'
@@ -614,7 +631,7 @@ s.dispose()
             },
             {
                 "type": "tip",
-                "text": "En Android real, si además quieres sobrevivir a rotaciones de pantalla, usa rememberSaveable en lugar de remember."
+                "text": "En Android real, si además quieres conservar el valor al girar el móvil, usa `rememberSaveable` en lugar de `remember`."
             },
         ],
         "quiz": {
@@ -719,7 +736,18 @@ s.dispose()
         "theory": [
             {
                 "type": "p",
-                "text": "En Compose un TextField o OutlinedTextField NO guarda su propio texto: es un componente controlado. Si no actualizas el estado dentro de onValueChange, al escribir no aparecerá nada en pantalla. Esta disciplina permite validar, formatear o limitar caracteres al instante."
+                "text": "En Compose, un `TextField` o `OutlinedTextField` NO guarda el texto por su cuenta: solo muestra lo que le pasas en `value`. Cada vez que el usuario teclea, llama a `onValueChange` con el texto nuevo, y eres tú quien actualiza el estado. Así puedes validar o bloquear caracteres al instante."
+            },
+            {
+                "type": "table",
+                "headers": ["Parámetro", "Para qué sirve"],
+                "rows": [
+                    ["value", "El texto actual que se ve dentro del campo"],
+                    ["onValueChange = { ... }", "Se ejecuta al teclear; aquí actualizas tu variable de estado con 'it'"],
+                    ["label = { Text(...) }", "Etiqueta flotante que indica qué dato pedir"],
+                    ["isError = Boolean", "Si es true, marca el borde del campo en color de error"],
+                    ["supportingText = { ... }", "Texto pequeño debajo del campo (ideal para explicar el error)"],
+                ],
             },
             {
                 "type": "code",
@@ -743,7 +771,7 @@ s.dispose()
             },
             {
                 "type": "tip",
-                "text": "TextField usa estilo relleno (filled) y OutlinedTextField usa borde delineado; en Material 3 ambos comparten exactamente los mismos parámetros de estado y validación."
+                "text": "`TextField` tiene fondo relleno y `OutlinedTextField` tiene borde delineado; ambos usan exactamente los mismos parámetros."
             },
         ],
         "quiz": {
@@ -1140,11 +1168,17 @@ s.dispose()
         "theory": [
             {
                 "type": "p",
-                "text": "En Navigation 3 la gran novedad es que el back stack (pila de pantallas) te pertenece: es simplemente una lista mutable de claves tipadas (data object para pantallas sin argumentos, data class para destinos con argumentos). Navegar adelante es backStack.add(destino) y volver atrás es backStack.removeLastOrNull()."
+                "text": "En Navigation 3 el historial de pantallas (*back stack*) es simplemente una lista mutable normal que tú controlas. Cada pantalla se representa con un tipo Kotlin (`data object` si no lleva datos, `data class` si lleva argumentos como un `id`), evitando errores de escribir mal una ruta de texto."
             },
             {
-                "type": "p",
-                "text": "Al usar destinos type-safe (sealed interface + data class) desaparecen los errores de rutas en texto como \"detalle/{id}\": el compilador garantiza que siempre pasas los argumentos con su tipo exacto. NavDisplay observa el backStack y muestra el NavEntry correspondiente al último elemento."
+                "type": "table",
+                "headers": ["Pieza", "Qué hace"],
+                "rows": [
+                    ["backStack.add(Destino)", "Abre una nueva pantalla poniéndola encima de la pila"],
+                    ["backStack.removeLastOrNull()", "Vuelve a la pantalla anterior quitando la última"],
+                    ["NavDisplay(...)", "Observa el backStack y pinta la pantalla que está arriba del todo"],
+                    ["entryProvider = { ruta -> ... }", "Traduce cada destino de la pila a su pantalla usando NavEntry(ruta) { ... }"],
+                ],
             },
             {
                 "type": "code",
@@ -1175,7 +1209,7 @@ s.dispose()
             },
             {
                 "type": "tip",
-                "text": "Nunca dejes el backStack vacío al pulsar atrás: comprueba siempre if (backStack.size > 1) antes de hacer removeLastOrNull()."
+                "text": "Nunca dejes el `backStack` vacío al pulsar atrás: comprueba siempre `if (backStack.size > 1)` antes de llamar a `removeLastOrNull()`."
             },
         ],
         "quiz": {
@@ -1429,11 +1463,17 @@ s.dispose()
         "theory": [
             {
                 "type": "p",
-                "text": "Un ViewModel sobrevive a cambios de configuración (como girar el móvil) y mantiene el estado de pantalla en un único objeto inmutable (UiState). La regla de oro es encapsular MutableStateFlow como privado (_uiState) y exponer solo un StateFlow de solo lectura (uiState = _uiState.asStateFlow()), actualizándolo de forma atómica con _uiState.update { it.copy(...) }."
+                "text": "Un `ViewModel` es la clase donde vive la lógica de una pantalla (cargar datos, validar, sumar/restar) separada del diseño visual. Además, sobrevive a giros de pantalla. Todo el estado visual se agrupa en una `data class` inmutable llamada `UiState`."
             },
             {
-                "type": "p",
-                "text": "Al combinar ViewModel con Navigation 3, cada entrada del back stack puede crear su ViewModel con el argumento tipado de la ruta (por ejemplo pedidoId) y liberarlo con clear()/onCleared() cuando esa pantalla sale definitivamente de la pila."
+                "type": "table",
+                "headers": ["Pieza", "Qué hace"],
+                "rows": [
+                    ["MutableStateFlow(inicial)", "Contenedor observable cuyo valor puede cambiar (privado dentro del ViewModel)"],
+                    ["StateFlow / asStateFlow()", "Versión de solo lectura que expones a la UI para que solo observe"],
+                    ["_uiState.update { it.copy(...) }", "Actualiza el estado creando una nueva copia de forma segura"],
+                    ["vm.uiState.collectAsState()", "Conecta el StateFlow a Compose para redibujar la pantalla en cada cambio"],
+                ],
             },
             {
                 "type": "code",
@@ -1464,7 +1504,7 @@ s.dispose()
             },
             {
                 "type": "warn",
-                "text": "Nunca expongas MutableStateFlow directamente hacia la UI: cualquier composable podría mutarlo desde fuera rompiendo el flujo unidireccional de datos."
+                "text": "Nunca expongas `MutableStateFlow` como público: si la UI pudiera modificarlo directamente, perderías el control de qué método cambió el estado."
             },
         ],
         "quiz": {
