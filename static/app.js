@@ -2535,9 +2535,29 @@ for paso, tema in enumerate(ruta, start=1):
         return;
       }
 
+      const TOP_LEVEL_ONLY_FNS = new Set([
+        "print", "println", "open", "len", "range", "enumerate", "input", "isinstance", "type",
+        "ord", "oct", "chr", "pow", "divmod", "hasattr", "getattr",
+        "listof", "mutablelistof", "mapof", "mutablemapof", "setof", "mutablesetof",
+        "emptylist", "emptymap", "emptyset", "linkedmapof", "arrayof", "sequenceof",
+        "buildlist", "buildstring", "runblocking", "coroutinescope", "launch", "async",
+        "delay", "withcontext", "require", "check", "repeat", "measuretimemillis",
+        "column", "row", "box", "spacer", "scaffold", "text", "button", "icon", "image",
+        "topappbar", "floatingactionbutton", "textfield", "outlinedtextfield",
+        "lazycolumn", "lazyrow", "checkbox", "radiobutton", "switch", "slider",
+        "navdisplay", "naventry", "remembernavbackstack", "entryprovider",
+        "remember", "remembersaveable", "mutablestateof", "launchedeffect", "disposableeffect", "ondispose",
+      ]);
+
       const tokRe = syn === "xaml" ? /[<{]?[A-Za-z_][A-Za-z0-9_.:=-]*$/ : /@?[A-Za-z_][A-Za-z0-9_.?]*$/;
       const tokMatch = lineBefore.match(tokRe);
-      const rawQuery = tokMatch ? tokMatch[0] : "";
+      let rawQuery = tokMatch ? tokMatch[0] : "";
+      // Soportar también encadenamiento tras ), ], }, " o ' (ej. nombre?.trim()?.isE o "hola".sp)
+      const chainDotMatch = syn !== "xaml" ? lineBefore.match(/([)\]}"']\s*\??\.)([A-Za-z_][A-Za-z0-9_]*)?$/) : null;
+      const chainedAfterExpr = Boolean(chainDotMatch);
+      if (chainedAfterExpr) {
+        rawQuery = "." + (chainDotMatch[2] || "");
+      }
       const hasDot = rawQuery.includes(".");
       const lastDotIdx = rawQuery.lastIndexOf(".");
       const memberQuery = hasDot ? rawQuery.slice(lastDotIdx + 1) : rawQuery;
@@ -2548,15 +2568,19 @@ for paso, tema in enumerate(ruta, start=1):
       }
 
       const rawBase = ext.completions[syn] || ext.completions.python || [];
-      const baseSeen = new Set();
+      const baseByKey = new Map();
       const baseList = [];
       for (const item of rawBase) {
         const k = item.label.toLowerCase();
-        if (!baseSeen.has(k)) {
-          baseSeen.add(k);
-          baseList.push(item);
+        if (!baseByKey.has(k)) {
+          const copy = { ...item };
+          baseByKey.set(k, copy);
+          baseList.push(copy);
+        } else if (item.member) {
+          baseByKey.get(k).member = true;
         }
       }
+      const baseSeen = new Set(baseByKey.keys());
       const locals = extractLocalSymbols(val, baseSeen).filter((x) => x.label.toLowerCase() !== rawQuery.toLowerCase());
       const pool = [...baseList, ...locals];
 
@@ -2583,10 +2607,10 @@ for paso, tema in enumerate(ruta, start=1):
 
       let matches = [...prefixMatches, ...memberMatches, ...subMatches];
 
-      // 2) Si escribió "variable." o "variable.cur", sugerir primero propiedades/métodos de su clase
+      // 2) Si escribió "variable." o "variable.cur" o "expr().isE", sugerir primero propiedades/métodos
       if (hasDot && matches.length === 0) {
         replaceMemberOnly = true;
-        const typeMembers = resolveMemberSuggestions(val, pos, rawQuery, syn);
+        const typeMembers = chainedAfterExpr ? [] : resolveMemberSuggestions(val, pos, rawQuery, syn);
         const typePrefix = [];
         const typeSub = [];
         const seenMember = new Set();
@@ -2604,20 +2628,26 @@ for paso, tema in enumerate(ruta, start=1):
           }
         }
 
+        const prioDotPrefix = [];
         const dotPrefix = [];
+        const prioDotSub = [];
         const dotSub = [];
         for (const item of baseList) {
           if (item.kind !== "fn" && item.kind !== "prop") continue;
           if (item.label.includes(".")) continue;
           const lLow = item.label.toLowerCase();
           if (seenMember.has(lLow)) continue;
+          if (TOP_LEVEL_ONLY_FNS.has(lLow) && !item.member) continue;
+          const isPrio = Boolean(item.member || item.kind === "prop");
           if (!qMem || lLow.startsWith(qMem)) {
-            if (lLow !== qMem || forceOpen) dotPrefix.push(item);
+            if (lLow !== qMem || forceOpen) {
+              (isPrio ? prioDotPrefix : dotPrefix).push(item);
+            }
           } else if (qMem.length >= 2 && lLow.includes(qMem)) {
-            dotSub.push(item);
+            (isPrio ? prioDotSub : dotSub).push(item);
           }
         }
-        matches = [...typePrefix, ...typeSub, ...dotPrefix, ...dotSub];
+        matches = [...typePrefix, ...typeSub, ...prioDotPrefix, ...dotPrefix, ...prioDotSub, ...dotSub];
       }
 
       matches = matches.slice(0, 18);
