@@ -203,6 +203,11 @@ for paso, tema in enumerate(ruta, start=1):
     busyLesson: false,
     busyPg: false,
     busyHeroDemo: false,
+
+    // Cuenta y sincronización en la nube
+    user: null,
+    syncStatus: "idle", // "idle" | "saving" | "synced" | "error"
+    lastSyncedAt: "",
   };
 
   function langProg(langId = state.activeLangId) {
@@ -607,6 +612,49 @@ for paso, tema in enumerate(ruta, start=1):
     formatCodeBtn: document.getElementById("formatCodeBtn"),
     pgFormatBtn: document.getElementById("pgFormatBtn"),
 
+    // Cuenta y sincronización
+    accountBtn: document.getElementById("accountBtn"),
+    accountAvatar: document.getElementById("accountAvatar"),
+    accountIconGuest: document.getElementById("accountIconGuest"),
+    accountBtnLabel: document.getElementById("accountBtnLabel"),
+    accountSyncDot: document.getElementById("accountSyncDot"),
+    accountModal: document.getElementById("accountModal"),
+    accountModalTitle: document.getElementById("accountModalTitle"),
+    accountModalSub: document.getElementById("accountModalSub"),
+    closeAccountModalBtn: document.getElementById("closeAccountModalBtn"),
+    accountGuestView: document.getElementById("accountGuestView"),
+    accountSignedInView: document.getElementById("accountSignedInView"),
+    accountTabLogin: document.getElementById("accountTabLogin"),
+    accountTabRegister: document.getElementById("accountTabRegister"),
+    accountErrorBox: document.getElementById("accountErrorBox"),
+    accountOkBox: document.getElementById("accountOkBox"),
+    accountLoginForm: document.getElementById("accountLoginForm"),
+    loginIdentifier: document.getElementById("loginIdentifier"),
+    loginPassword: document.getElementById("loginPassword"),
+    loginSubmitBtn: document.getElementById("loginSubmitBtn"),
+    accountRegisterForm: document.getElementById("accountRegisterForm"),
+    regUsername: document.getElementById("regUsername"),
+    regDisplayName: document.getElementById("regDisplayName"),
+    regEmail: document.getElementById("regEmail"),
+    regPassword: document.getElementById("regPassword"),
+    regPassword2: document.getElementById("regPassword2"),
+    regSubmitBtn: document.getElementById("regSubmitBtn"),
+    accountCardAvatar: document.getElementById("accountCardAvatar"),
+    accountCardName: document.getElementById("accountCardName"),
+    accountCardMeta: document.getElementById("accountCardMeta"),
+    accountSyncBadge: document.getElementById("accountSyncBadge"),
+    accountProfileError: document.getElementById("accountProfileError"),
+    accountProfileOk: document.getElementById("accountProfileOk"),
+    accountLastSyncText: document.getElementById("accountLastSyncText"),
+    accountSyncNowBtn: document.getElementById("accountSyncNowBtn"),
+    accountProfileForm: document.getElementById("accountProfileForm"),
+    profDisplayName: document.getElementById("profDisplayName"),
+    profEmail: document.getElementById("profEmail"),
+    profCurPassword: document.getElementById("profCurPassword"),
+    profNewPassword: document.getElementById("profNewPassword"),
+    profSaveBtn: document.getElementById("profSaveBtn"),
+    accountLogoutBtn: document.getElementById("accountLogoutBtn"),
+
     toastStack: document.getElementById("toastStack"),
   };
 
@@ -831,15 +879,130 @@ for paso, tema in enumerate(ruta, start=1):
     };
   }
 
-  function scheduleDiskProgressSync() {
-    if (!diskHydrated) return;
-    clearTimeout(diskSyncTimer);
-    diskSyncTimer = setTimeout(() => {
-      fetch("/api/progress", {
+  function mergeRemoteProgress(d) {
+    if (!d || typeof d !== "object") return false;
+    if (d.byLang && typeof d.byLang === "object") {
+      for (const [lid, dp] of Object.entries(d.byLang)) {
+        if (!dp || typeof dp !== "object") continue;
+        if (!state.byLang[lid]) {
+          state.byLang[lid] = { ...createEmptyLangProgress(), ...dp };
+        } else {
+          const cur = state.byLang[lid];
+          const comp = new Set([...(cur.completed || []), ...(dp.completed || [])]);
+          const bm = new Set([...(cur.bookmarks || []), ...(dp.bookmarks || [])]);
+          cur.completed = Array.from(comp);
+          cur.bookmarks = Array.from(bm);
+
+          if (dp.quizzesDone && typeof dp.quizzesDone === "object" && !Array.isArray(dp.quizzesDone)) {
+            const curQ = (cur.quizzesDone && typeof cur.quizzesDone === "object" && !Array.isArray(cur.quizzesDone)) ? cur.quizzesDone : {};
+            cur.quizzesDone = { ...dp.quizzesDone, ...curQ };
+          }
+          cur.savedCode = { ...(dp.savedCode || {}), ...(cur.savedCode || {}) };
+          cur.notes = { ...(dp.notes || {}), ...(cur.notes || {}) };
+          cur.history = { ...(dp.history || {}), ...(cur.history || {}) };
+          if (Array.isArray(dp.snippets)) {
+            const existingIds = new Set((cur.snippets || []).map((s) => s && s.id));
+            const mergedSnips = [...(cur.snippets || [])];
+            dp.snippets.forEach((s) => {
+              if (s && !existingIds.has(s.id)) mergedSnips.push(s);
+            });
+            cur.snippets = mergedSnips;
+          }
+          if (!cur.playgroundCode && typeof dp.playgroundCode === "string") {
+            cur.playgroundCode = dp.playgroundCode;
+          }
+          if (!cur.currentId && typeof dp.currentId === "string") {
+            cur.currentId = dp.currentId;
+          }
+        }
+      }
+    }
+    if (Array.isArray(d.activeDays)) {
+      state.activeDays = Array.from(new Set([...(state.activeDays || []), ...d.activeDays])).sort();
+    }
+    if (d.activityLog && typeof d.activityLog === "object") {
+      for (const [day, cnt] of Object.entries(d.activityLog)) {
+        state.activityLog[day] = Math.max(Number(state.activityLog[day] || 0), Number(cnt || 0));
+      }
+    }
+    if (d.quizBest && typeof d.quizBest === "object") {
+      const curQB = (state.quizBest && typeof state.quizBest === "object") ? state.quizBest : {};
+      for (const [k, v] of Object.entries(d.quizBest)) {
+        curQB[k] = Math.max(Number(curQB[k] || 0), Number(v || 0));
+      }
+      state.quizBest = curQB;
+    }
+    if (typeof d.examBest === "number") state.examBest = Math.max(state.examBest || 0, d.examBest);
+    if (typeof d.studentName === "string" && !state.studentName && d.studentName) state.studentName = d.studentName;
+    if (d.flashcards && typeof d.flashcards === "object") {
+      state.flashcards = { ...d.flashcards, ...(state.flashcards || {}) };
+    }
+    if (typeof d.flashcardsReviewed === "number") {
+      state.flashcardsReviewed = Math.max(state.flashcardsReviewed || 0, d.flashcardsReviewed);
+    }
+    if (typeof d.sqlQueriesRun === "number") {
+      state.sqlQueriesRun = Math.max(state.sqlQueriesRun || 0, d.sqlQueriesRun);
+    }
+    return true;
+  }
+
+  function updateSyncIndicator() {
+    if (!el.accountSyncDot) return;
+    const signedIn = Boolean(state.user);
+    el.accountSyncDot.hidden = !signedIn;
+    el.accountSyncDot.classList.remove("is-saving", "is-error");
+    if (state.syncStatus === "saving") el.accountSyncDot.classList.add("is-saving");
+    if (state.syncStatus === "error") el.accountSyncDot.classList.add("is-error");
+
+    if (el.accountSyncBadge) {
+      if (state.syncStatus === "saving") el.accountSyncBadge.textContent = "Guardando…";
+      else if (state.syncStatus === "error") el.accountSyncBadge.textContent = "Sin conexión";
+      else el.accountSyncBadge.textContent = "Sincronizado";
+    }
+    if (el.accountLastSyncText) {
+      el.accountLastSyncText.textContent = state.lastSyncedAt
+        ? `Última sincronización: ${state.lastSyncedAt} UTC`
+        : "Tu progreso se guarda automáticamente en tu cuenta.";
+    }
+  }
+
+  async function pushProgressNow() {
+    if (state.user) {
+      state.syncStatus = "saving";
+      updateSyncIndicator();
+    }
+    try {
+      const resp = await fetch("/api/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildProgressSnapshot()),
-      }).catch(() => {});
+      });
+      if (!resp.ok) throw new Error("Error al sincronizar");
+      const res = await resp.json();
+      if (state.user && res && res.saved_at) {
+        state.lastSyncedAt = res.saved_at;
+        state.syncStatus = "synced";
+        updateSyncIndicator();
+      }
+      return true;
+    } catch (_) {
+      if (state.user) {
+        state.syncStatus = "error";
+        updateSyncIndicator();
+      }
+      return false;
+    }
+  }
+
+  function scheduleDiskProgressSync() {
+    if (!diskHydrated) return;
+    if (state.user) {
+      state.syncStatus = "saving";
+      updateSyncIndicator();
+    }
+    clearTimeout(diskSyncTimer);
+    diskSyncTimer = setTimeout(() => {
+      pushProgressNow();
     }, 900);
   }
 
@@ -848,52 +1011,20 @@ for paso, tema in enumerate(ruta, start=1):
       const resp = await fetch("/api/progress");
       if (!resp.ok) return;
       const payload = await resp.json();
+      if (payload && payload.user) {
+        state.user = payload.user;
+        if (payload.updated_at) state.lastSyncedAt = payload.updated_at;
+        state.syncStatus = "synced";
+      }
       const d = payload && payload.data;
-      if (!d || typeof d !== "object") return;
-
-      if (d.byLang && typeof d.byLang === "object") {
-        for (const [lid, dp] of Object.entries(d.byLang)) {
-          if (!dp || typeof dp !== "object") continue;
-          if (!state.byLang[lid]) {
-            state.byLang[lid] = dp;
-          } else {
-            const cur = state.byLang[lid];
-            const comp = new Set([...(cur.completed || []), ...(dp.completed || [])]);
-            const qz = new Set([...(cur.quizzesDone || []), ...(dp.quizzesDone || [])]);
-            const bm = new Set([...(cur.bookmarks || []), ...(dp.bookmarks || [])]);
-            cur.completed = Array.from(comp);
-            cur.quizzesDone = Array.from(qz);
-            cur.bookmarks = Array.from(bm);
-            cur.savedCode = { ...(dp.savedCode || {}), ...(cur.savedCode || {}) };
-            cur.notes = { ...(dp.notes || {}), ...(cur.notes || {}) };
-            cur.runHistory = { ...(dp.runHistory || {}), ...(cur.runHistory || {}) };
-          }
-        }
-      }
-      if (Array.isArray(d.activeDays)) {
-        state.activeDays = Array.from(new Set([...(state.activeDays || []), ...d.activeDays])).sort();
-      }
-      if (d.activityLog && typeof d.activityLog === "object") {
-        for (const [day, cnt] of Object.entries(d.activityLog)) {
-          state.activityLog[day] = Math.max(Number(state.activityLog[day] || 0), Number(cnt || 0));
-        }
-      }
-      if (typeof d.quizBest === "number") state.quizBest = Math.max(state.quizBest || 0, d.quizBest);
-      if (typeof d.examBest === "number") state.examBest = Math.max(state.examBest || 0, d.examBest);
-      if (typeof d.studentName === "string" && !state.studentName && d.studentName) state.studentName = d.studentName;
-      if (d.flashcards && typeof d.flashcards === "object") {
-        state.flashcards = { ...d.flashcards, ...(state.flashcards || {}) };
-      }
-      if (typeof d.flashcardsReviewed === "number") {
-        state.flashcardsReviewed = Math.max(state.flashcardsReviewed || 0, d.flashcardsReviewed);
-      }
-      if (typeof d.sqlQueriesRun === "number") {
-        state.sqlQueriesRun = Math.max(state.sqlQueriesRun || 0, d.sqlQueriesRun);
+      if (d && typeof d === "object") {
+        mergeRemoteProgress(d);
       }
     } catch (_) {
-      // Silencioso si no hay archivo previo
+      // Silencioso si no hay progreso remoto previo
     } finally {
       diskHydrated = true;
+      renderAccountUI();
       saveStorage();
     }
   }
@@ -1376,6 +1507,7 @@ for paso, tema in enumerate(ruta, start=1):
     if (el.customExModal) el.customExModal.hidden = true;
     if (el.shortcutsModal) el.shortcutsModal.hidden = true;
     if (el.statsModal) el.statsModal.hidden = true;
+    if (el.accountModal) el.accountModal.hidden = true;
   }
 
   // ==========================================================================
@@ -5769,6 +5901,16 @@ for paso, tema in enumerate(ruta, start=1):
     if (el.healthRefreshBtn) el.healthRefreshBtn.addEventListener("click", () => openHealthModal(true));
     if (el.closeHealthModalBtn) el.closeHealthModalBtn.addEventListener("click", closeAllModals);
 
+    if (el.accountBtn) el.accountBtn.addEventListener("click", openAccountModal);
+    if (el.closeAccountModalBtn) el.closeAccountModalBtn.addEventListener("click", closeAllModals);
+    if (el.accountTabLogin) el.accountTabLogin.addEventListener("click", () => setAccountTab("login"));
+    if (el.accountTabRegister) el.accountTabRegister.addEventListener("click", () => setAccountTab("register"));
+    if (el.accountLoginForm) el.accountLoginForm.addEventListener("submit", handleAccountLogin);
+    if (el.accountRegisterForm) el.accountRegisterForm.addEventListener("submit", handleAccountRegister);
+    if (el.accountProfileForm) el.accountProfileForm.addEventListener("submit", handleAccountProfileSave);
+    if (el.accountLogoutBtn) el.accountLogoutBtn.addEventListener("click", handleAccountLogout);
+    if (el.accountSyncNowBtn) el.accountSyncNowBtn.addEventListener("click", handleSyncNow);
+
     if (el.openExamBtn) el.openExamBtn.addEventListener("click", openExamModal);
     if (el.closeExamModalBtn) el.closeExamModalBtn.addEventListener("click", closeAllModals);
     if (el.examNextBtn) el.examNextBtn.addEventListener("click", goNextExamItem);
@@ -7080,6 +7222,290 @@ for paso, tema in enumerate(ruta, start=1):
   }
 
   // ==========================================================================
+  // Cuentas de usuario y sincronización en la nube
+  // ==========================================================================
+  function clearAccountAlerts() {
+    [el.accountErrorBox, el.accountOkBox, el.accountProfileError, el.accountProfileOk].forEach((box) => {
+      if (!box) return;
+      box.hidden = true;
+      box.textContent = "";
+    });
+  }
+
+  function showAccountAlert(box, msg) {
+    if (!box) return;
+    box.textContent = msg;
+    box.hidden = !msg;
+  }
+
+  function renderAccountUI() {
+    if (!el.accountBtn) return;
+    const u = state.user;
+    if (u) {
+      const label = (u.display_name || u.username || "Cuenta").trim();
+      const initial = label.charAt(0).toUpperCase() || "U";
+      el.accountBtn.classList.add("is-signed-in");
+      el.accountBtn.title = `Sesión iniciada como @${u.username} (pulsa para gestionar tu cuenta)`;
+      if (el.accountAvatar) {
+        el.accountAvatar.textContent = initial;
+        el.accountAvatar.hidden = false;
+      }
+      if (el.accountIconGuest) el.accountIconGuest.hidden = true;
+      if (el.accountBtnLabel) el.accountBtnLabel.textContent = label;
+      if (el.accountCardAvatar) el.accountCardAvatar.textContent = initial;
+      if (el.accountCardName) el.accountCardName.textContent = label;
+      if (el.accountCardMeta) {
+        el.accountCardMeta.textContent = u.email ? `@${u.username} · ${u.email}` : `@${u.username}`;
+      }
+      if (el.profDisplayName) el.profDisplayName.value = u.display_name || "";
+      if (el.profEmail) el.profEmail.value = u.email || "";
+      if (el.accountGuestView) el.accountGuestView.hidden = true;
+      if (el.accountSignedInView) el.accountSignedInView.hidden = false;
+      if (el.accountModalTitle) el.accountModalTitle.textContent = "Tu cuenta";
+      if (el.accountModalSub) el.accountModalSub.textContent = "Tu progreso se sincroniza automáticamente en todos tus dispositivos.";
+    } else {
+      el.accountBtn.classList.remove("is-signed-in");
+      el.accountBtn.title = "Inicia sesión o crea una cuenta para sincronizar tu progreso";
+      if (el.accountAvatar) el.accountAvatar.hidden = true;
+      if (el.accountIconGuest) el.accountIconGuest.hidden = false;
+      if (el.accountBtnLabel) el.accountBtnLabel.textContent = "Entrar";
+      if (el.accountGuestView) el.accountGuestView.hidden = false;
+      if (el.accountSignedInView) el.accountSignedInView.hidden = true;
+      if (el.accountModalTitle) el.accountModalTitle.textContent = "Guarda tu progreso en la nube";
+      if (el.accountModalSub) el.accountModalSub.textContent = "Crea una cuenta o inicia sesión para continuar desde cualquier dispositivo.";
+    }
+    updateSyncIndicator();
+  }
+
+  function setAccountTab(tab) {
+    clearAccountAlerts();
+    const isReg = tab === "register";
+    if (el.accountTabLogin) {
+      el.accountTabLogin.classList.toggle("is-active", !isReg);
+      el.accountTabLogin.setAttribute("aria-selected", String(!isReg));
+    }
+    if (el.accountTabRegister) {
+      el.accountTabRegister.classList.toggle("is-active", isReg);
+      el.accountTabRegister.setAttribute("aria-selected", String(isReg));
+    }
+    if (el.accountLoginForm) el.accountLoginForm.hidden = isReg;
+    if (el.accountRegisterForm) el.accountRegisterForm.hidden = !isReg;
+    setTimeout(() => {
+      const target = isReg ? el.regUsername : el.loginIdentifier;
+      if (target) target.focus();
+    }, 30);
+  }
+
+  function openAccountModal() {
+    closeAllModals();
+    clearAccountAlerts();
+    renderAccountUI();
+    if (el.profCurPassword) el.profCurPassword.value = "";
+    if (el.profNewPassword) el.profNewPassword.value = "";
+    el.modalBackdrop.hidden = false;
+    el.accountModal.hidden = false;
+    if (!state.user) {
+      setAccountTab("login");
+    }
+  }
+
+  async function refreshAccountSession() {
+    try {
+      const resp = await fetch("/api/auth/me");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.user = data && data.authenticated ? data.user : null;
+      if (state.user && !state.studentName && state.user.display_name) {
+        state.studentName = state.user.display_name;
+      }
+      renderAccountUI();
+    } catch (_) {
+      // Sin sesión activa
+    }
+  }
+
+  function refreshAllViewsAfterSync() {
+    applyPreferences();
+    updateGlobalProgress();
+    renderCatalogView();
+    renderHome();
+    renderSidebar();
+  }
+
+  async function handleAccountLogin(ev) {
+    ev.preventDefault();
+    clearAccountAlerts();
+    const identifier = (el.loginIdentifier?.value || "").trim();
+    const password = el.loginPassword?.value || "";
+    if (!identifier || !password) {
+      showAccountAlert(el.accountErrorBox, "Introduce tu usuario (o correo) y contraseña.");
+      return;
+    }
+    if (el.loginSubmitBtn) el.loginSubmitBtn.disabled = true;
+    try {
+      const resp = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showAccountAlert(el.accountErrorBox, data.error || "No se pudo iniciar sesión.");
+        return;
+      }
+      state.user = data.user;
+      if (data.updated_at) state.lastSyncedAt = data.updated_at;
+      if (data.progress && typeof data.progress === "object") {
+        mergeRemoteProgress(data.progress);
+      }
+      if (!state.studentName && state.user?.display_name) {
+        state.studentName = state.user.display_name;
+      }
+      saveStorage();
+      await pushProgressNow();
+      renderAccountUI();
+      refreshAllViewsAfterSync();
+      if (el.loginPassword) el.loginPassword.value = "";
+      closeAllModals();
+      showToast(`Sesión iniciada como ${state.user.display_name || state.user.username}. Progreso sincronizado.`, "pass");
+    } catch (_) {
+      showAccountAlert(el.accountErrorBox, "No se pudo conectar con el servidor.");
+    } finally {
+      if (el.loginSubmitBtn) el.loginSubmitBtn.disabled = false;
+    }
+  }
+
+  async function handleAccountRegister(ev) {
+    ev.preventDefault();
+    clearAccountAlerts();
+    const username = (el.regUsername?.value || "").trim();
+    const display_name = (el.regDisplayName?.value || "").trim();
+    const email = (el.regEmail?.value || "").trim();
+    const password = el.regPassword?.value || "";
+    const password2 = el.regPassword2?.value || "";
+    if (!username || !password) {
+      showAccountAlert(el.accountErrorBox, "Completa al menos el nombre de usuario y la contraseña.");
+      return;
+    }
+    if (password !== password2) {
+      showAccountAlert(el.accountErrorBox, "Las contraseñas no coinciden.");
+      return;
+    }
+    if (el.regSubmitBtn) el.regSubmitBtn.disabled = true;
+    try {
+      if (display_name && !state.studentName) {
+        state.studentName = display_name;
+      }
+      const resp = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username,
+          display_name,
+          email,
+          password,
+          local_progress: buildProgressSnapshot(),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showAccountAlert(el.accountErrorBox, data.error || "No se pudo crear la cuenta.");
+        return;
+      }
+      state.user = data.user;
+      state.syncStatus = "synced";
+      saveStorage();
+      await pushProgressNow();
+      renderAccountUI();
+      refreshAllViewsAfterSync();
+      if (el.regPassword) el.regPassword.value = "";
+      if (el.regPassword2) el.regPassword2.value = "";
+      closeAllModals();
+      showToast(`Cuenta @${state.user.username} creada y progreso sincronizado.`, "pass");
+    } catch (_) {
+      showAccountAlert(el.accountErrorBox, "No se pudo conectar con el servidor.");
+    } finally {
+      if (el.regSubmitBtn) el.regSubmitBtn.disabled = false;
+    }
+  }
+
+  async function handleAccountProfileSave(ev) {
+    ev.preventDefault();
+    clearAccountAlerts();
+    const display_name = (el.profDisplayName?.value || "").trim();
+    const email = (el.profEmail?.value || "").trim();
+    const current_password = el.profCurPassword?.value || "";
+    const new_password = el.profNewPassword?.value || "";
+    if (el.profSaveBtn) el.profSaveBtn.disabled = true;
+    try {
+      const resp = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ display_name, email, current_password, new_password }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showAccountAlert(el.accountProfileError, data.error || "No se pudo actualizar el perfil.");
+        return;
+      }
+      state.user = data.user;
+      if (state.user?.display_name) {
+        state.studentName = state.user.display_name;
+        saveStorage();
+      }
+      if (el.profCurPassword) el.profCurPassword.value = "";
+      if (el.profNewPassword) el.profNewPassword.value = "";
+      renderAccountUI();
+      showAccountAlert(el.accountProfileOk, "Perfil actualizado correctamente.");
+    } catch (_) {
+      showAccountAlert(el.accountProfileError, "Error de conexión con el servidor.");
+    } finally {
+      if (el.profSaveBtn) el.profSaveBtn.disabled = false;
+    }
+  }
+
+  async function handleSyncNow() {
+    clearAccountAlerts();
+    if (el.accountSyncNowBtn) el.accountSyncNowBtn.disabled = true;
+    try {
+      const resp = await fetch("/api/progress");
+      if (resp.ok) {
+        const payload = await resp.json();
+        if (payload && payload.data) mergeRemoteProgress(payload.data);
+      }
+      saveStorage();
+      const ok = await pushProgressNow();
+      refreshAllViewsAfterSync();
+      if (ok) {
+        showAccountAlert(el.accountProfileOk, "Progreso sincronizado con la nube.");
+      } else {
+        showAccountAlert(el.accountProfileError, "No se pudo sincronizar ahora mismo.");
+      }
+    } finally {
+      if (el.accountSyncNowBtn) el.accountSyncNowBtn.disabled = false;
+    }
+  }
+
+  async function handleAccountLogout() {
+    clearAccountAlerts();
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+    } catch (_) {
+      // Ignorar error de red al salir
+    }
+    state.user = null;
+    state.syncStatus = "idle";
+    state.lastSyncedAt = "";
+    renderAccountUI();
+    closeAllModals();
+    showToast("Sesión cerrada. Tu progreso sigue guardado localmente en este navegador.");
+  }
+
+  // ==========================================================================
   // Arranque
   // ==========================================================================
   async function init() {
@@ -7189,6 +7615,7 @@ for paso, tema in enumerate(ruta, start=1):
         state.activeLangId = state.languages.find((l) => l.status === "available")?.id || "python";
       }
 
+      await refreshAccountSession();
       await loadDiskProgress();
       await loadCourse(state.activeLangId);
 

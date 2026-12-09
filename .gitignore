@@ -2,6 +2,7 @@
 data/
 .env
 .env.*
+!.env.example
 
 # Cachés de compilación y runners locales
 .csharp_runner/

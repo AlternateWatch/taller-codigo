@@ -19,9 +19,12 @@ import threading
 import time
 import webbrowser
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+from auth_db import AccountDB, SESSION_COOKIE_NAME, SESSION_TTL_SECONDS
 
 from courses import (
     get_course,
@@ -62,6 +65,7 @@ STATIC_DIR = BASE_DIR / "static"
 DATA_DIR = BASE_DIR / "data"
 PROGRESS_FILE = DATA_DIR / "progreso.json"
 CUSTOM_EX_FILE = DATA_DIR / "ejercicios_propios.json"
+ACCOUNTS_DB = AccountDB(DATA_DIR / "taller_accounts.db")
 DATA_LOCK = threading.Lock()
 EXEC_SEMAPHORE = threading.Semaphore(3)
 _RATE_LOCK = threading.Lock()
@@ -182,6 +186,9 @@ def compute_environment_health(force: bool = False) -> dict:
     global _HEALTH_CACHE
     if _HEALTH_CACHE is not None and not force:
         info = dict(_HEALTH_CACHE)
+        info["checks"] = list(_HEALTH_CACHE["checks"]) + [ACCOUNTS_DB.health_check()]
+        info["ok"] = all(c["ok"] for c in info["checks"])
+        info["accounts_backend"] = ACCOUNTS_DB.backend
         info["progress_saved"] = PROGRESS_FILE.exists()
         info["custom_exercises"] = len(_read_custom_exercises())
         return info
@@ -243,11 +250,15 @@ def compute_environment_health(force: bool = False) -> dict:
         "courses": len(catalog),
         "lessons": total_lessons,
         "checks": checks,
-        "progress_file": "Navegador (localStorage)" if PUBLIC_MODE else str(PROGRESS_FILE),
+        "progress_file": "Cuenta en la nube / localStorage" if PUBLIC_MODE else str(PROGRESS_FILE),
         "progress_saved": False if PUBLIC_MODE else PROGRESS_FILE.exists(),
         "custom_exercises": 0 if PUBLIC_MODE else len(_read_custom_exercises()),
     }
-    return dict(_HEALTH_CACHE)
+    info = dict(_HEALTH_CACHE)
+    info["checks"] = list(checks) + [ACCOUNTS_DB.health_check()]
+    info["ok"] = all(c["ok"] for c in info["checks"])
+    info["accounts_backend"] = ACCOUNTS_DB.backend
+    return info
 
 # Estado en memoria de la API REST local
 MOCK_LOCK = threading.Lock()
@@ -807,21 +818,56 @@ class CourseHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-    def _send_json(self, data, status=HTTPStatus.OK):
+    def _send_json(self, data, status=HTTPStatus.OK, extra_headers: list[tuple[str, str]] | None = None):
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(raw)
 
     def _read_json_body(self):
         length = int(self.headers.get("Content-Length", "0"))
-        if length <= 0 or length > 512_000:
+        if length <= 0 or length > 2_000_000:
             return None
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
+
+    def _get_session_token(self) -> str:
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return ""
+        c = SimpleCookie()
+        try:
+            c.load(raw_cookie)
+        except Exception:
+            return ""
+        morsel = c.get(SESSION_COOKIE_NAME)
+        return morsel.value if morsel else ""
+
+    def _get_current_user(self) -> dict | None:
+        token = self._get_session_token()
+        if not token:
+            return None
+        try:
+            return ACCOUNTS_DB.get_user_by_session(token)
+        except Exception:
+            return None
+
+    def _build_session_cookie(self, token: str, clear: bool = False) -> str:
+        is_https = (
+            (self.headers.get("X-Forwarded-Proto") or "").strip().lower() == "https"
+            or (self.headers.get("CF-Visitor") or "").find('"https"') != -1
+        )
+        parts = [f"{SESSION_COOKIE_NAME}={'' if clear else token}", "Path=/", "HttpOnly", "SameSite=Lax"]
+        parts.append("Max-Age=0" if clear else f"Max-Age={SESSION_TTL_SECONDS}")
+        if is_https:
+            parts.append("Secure")
+        return "; ".join(parts)
 
     def _client_ip(self) -> str:
         cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
@@ -881,11 +927,35 @@ class CourseHandler(BaseHTTPRequestHandler):
             force = params.get("refresh", ["0"])[0] == "1"
             return self._send_json(compute_environment_health(force=force))
 
+        if path == "/api/auth/me":
+            user = self._get_current_user()
+            return self._send_json({
+                "authenticated": user is not None,
+                "user": user,
+                "backend": ACCOUNTS_DB.backend,
+            })
+
         if path == "/api/progress":
+            user = self._get_current_user()
+            if user is not None:
+                try:
+                    saved, updated_at = ACCOUNTS_DB.get_progress(user["id"])
+                    return self._send_json({
+                        "found": saved is not None,
+                        "data": saved,
+                        "updated_at": updated_at,
+                        "source": "account",
+                        "user": user,
+                    })
+                except Exception as exc:
+                    return self._send_json(
+                        {"error": f"No se pudo leer el progreso de tu cuenta: {exc}"},
+                        status=HTTPStatus.SERVICE_UNAVAILABLE,
+                    )
             if PUBLIC_MODE:
-                return self._send_json({"found": False, "data": None, "public_mode": True})
+                return self._send_json({"found": False, "data": None, "public_mode": True, "source": "local"})
             saved = _read_disk_progress()
-            return self._send_json({"found": saved is not None, "data": saved})
+            return self._send_json({"found": saved is not None, "data": saved, "source": "disk"})
 
         if path == "/api/custom-exercises":
             if PUBLIC_MODE:
@@ -1103,15 +1173,139 @@ class CourseHandler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": "Consulta demasiado larga"}, status=HTTPStatus.BAD_REQUEST)
             return self._send_json(execute_sql_sandbox(sql, reset=bool(body.get("reset", False))))
 
+        if path == "/api/auth/register":
+            if not _allow_rate_limit(self._client_ip(), "auth", limit=10, window_s=60.0):
+                return self._send_json(
+                    {"error": "Demasiados intentos seguidos. Espera un minuto."},
+                    status=HTTPStatus.TOO_MANY_REQUESTS,
+                )
+            try:
+                body = self._read_json_body()
+            except Exception:
+                return self._send_json({"error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            if not isinstance(body, dict):
+                return self._send_json({"error": "Datos incompletos"}, status=HTTPStatus.BAD_REQUEST)
+            try:
+                user, err = ACCOUNTS_DB.register_user(
+                    username=str(body.get("username", "")),
+                    password=str(body.get("password", "")),
+                    email=str(body.get("email", "")),
+                    display_name=str(body.get("display_name", "")),
+                )
+            except Exception as exc:
+                return self._send_json(
+                    {"error": f"Error al conectar con la base de datos: {exc}"},
+                    status=HTTPStatus.SERVICE_UNAVAILABLE,
+                )
+            if err or not user:
+                return self._send_json({"error": err or "No se pudo crear la cuenta"}, status=HTTPStatus.BAD_REQUEST)
+
+            token = ACCOUNTS_DB.create_session(user["id"])
+            local_prog = body.get("local_progress")
+            saved_prog = None
+            if isinstance(local_prog, dict):
+                try:
+                    ACCOUNTS_DB.save_progress(user["id"], local_prog)
+                    saved_prog = local_prog
+                except Exception:
+                    pass
+            return self._send_json(
+                {"ok": True, "user": user, "progress": saved_prog},
+                status=HTTPStatus.CREATED,
+                extra_headers=[("Set-Cookie", self._build_session_cookie(token))],
+            )
+
+        if path == "/api/auth/login":
+            if not _allow_rate_limit(self._client_ip(), "auth", limit=15, window_s=60.0):
+                return self._send_json(
+                    {"error": "Demasiados intentos de inicio de sesión. Espera un minuto."},
+                    status=HTTPStatus.TOO_MANY_REQUESTS,
+                )
+            try:
+                body = self._read_json_body()
+            except Exception:
+                return self._send_json({"error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            if not isinstance(body, dict):
+                return self._send_json({"error": "Datos incompletos"}, status=HTTPStatus.BAD_REQUEST)
+            try:
+                user, err = ACCOUNTS_DB.authenticate_user(
+                    identifier=str(body.get("identifier") or body.get("username") or body.get("email") or ""),
+                    password=str(body.get("password", "")),
+                )
+            except Exception as exc:
+                return self._send_json(
+                    {"error": f"Error al conectar con la base de datos: {exc}"},
+                    status=HTTPStatus.SERVICE_UNAVAILABLE,
+                )
+            if err or not user:
+                return self._send_json({"error": err or "Credenciales inválidas"}, status=HTTPStatus.UNAUTHORIZED)
+
+            token = ACCOUNTS_DB.create_session(user["id"])
+            saved_prog, updated_at = ACCOUNTS_DB.get_progress(user["id"])
+            return self._send_json(
+                {"ok": True, "user": user, "progress": saved_prog, "updated_at": updated_at},
+                extra_headers=[("Set-Cookie", self._build_session_cookie(token))],
+            )
+
+        if path == "/api/auth/logout":
+            token = self._get_session_token()
+            if token:
+                try:
+                    ACCOUNTS_DB.delete_session(token)
+                except Exception:
+                    pass
+            return self._send_json(
+                {"ok": True},
+                extra_headers=[("Set-Cookie", self._build_session_cookie("", clear=True))],
+            )
+
+        if path == "/api/auth/profile":
+            user = self._get_current_user()
+            if not user:
+                return self._send_json({"error": "Debes iniciar sesión primero."}, status=HTTPStatus.UNAUTHORIZED)
+            try:
+                body = self._read_json_body()
+            except Exception:
+                return self._send_json({"error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
+            if not isinstance(body, dict):
+                return self._send_json({"error": "Datos incompletos"}, status=HTTPStatus.BAD_REQUEST)
+            try:
+                updated, err = ACCOUNTS_DB.update_profile(
+                    user_id=user["id"],
+                    display_name=body.get("display_name") if "display_name" in body else None,
+                    email=body.get("email") if "email" in body else None,
+                    current_password=str(body.get("current_password", "")),
+                    new_password=str(body.get("new_password", "")),
+                )
+            except Exception as exc:
+                return self._send_json(
+                    {"error": f"Error al actualizar el perfil: {exc}"},
+                    status=HTTPStatus.SERVICE_UNAVAILABLE,
+                )
+            if err or not updated:
+                return self._send_json({"error": err or "No se pudo actualizar el perfil"}, status=HTTPStatus.BAD_REQUEST)
+            return self._send_json({"ok": True, "user": updated})
+
         if path == "/api/progress":
-            if PUBLIC_MODE:
-                return self._send_json({"ok": True, "public_mode": True})
             try:
                 body = self._read_json_body()
             except Exception:
                 return self._send_json({"error": "JSON inválido"}, status=HTTPStatus.BAD_REQUEST)
             if not isinstance(body, dict):
                 return self._send_json({"error": "Se esperaba un objeto JSON"}, status=HTTPStatus.BAD_REQUEST)
+            user = self._get_current_user()
+            if user is not None:
+                try:
+                    return self._send_json(ACCOUNTS_DB.save_progress(user["id"], body))
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                except Exception as exc:
+                    return self._send_json(
+                        {"error": f"No se pudo guardar el progreso en la nube: {exc}"},
+                        status=HTTPStatus.SERVICE_UNAVAILABLE,
+                    )
+            if PUBLIC_MODE:
+                return self._send_json({"ok": True, "public_mode": True, "source": "local"})
             return self._send_json(_write_disk_progress(body))
 
         if path == "/api/custom-exercises":
@@ -1294,6 +1488,12 @@ def main():
     except OSError as exc:
         print(f"No se pudo iniciar en http://{HOST}:{PORT} ({exc}). ¿Ya está abierto el curso?")
         sys.exit(1)
+
+    ok_db, err_db = ACCOUNTS_DB.ensure_schema()
+    if ok_db:
+        print(f"Base de datos de cuentas lista ({ACCOUNTS_DB.backend.upper()}).")
+    else:
+        print(f"[AVISO] Base de datos de cuentas ({ACCOUNTS_DB.backend.upper()}) no disponible al arrancar: {err_db}")
 
     url = f"http://{HOST}:{PORT}"
     print(f"Taller de Código activo en {url}")

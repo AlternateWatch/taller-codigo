@@ -69,7 +69,7 @@
     </div>
 
     <div class="topbar-right">
-      <button id="globalSearchBtn" class="search-trigger-btn" type="button" title="Buscar en los 5 cursos (Ctrl+K)">
+      <button id="globalSearchBtn" class="search-trigger-btn" type="button" title="Buscar en los 7 cursos (Ctrl+K)">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.55"/>
           <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
@@ -153,6 +153,16 @@
           <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.45"/>
           <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
         </svg>
+      </button>
+
+      <button id="accountBtn" class="toolbar-btn account-btn" type="button" title="Inicia sesión o crea una cuenta para sincronizar tu progreso">
+        <span id="accountAvatar" class="account-avatar" hidden>U</span>
+        <svg id="accountIconGuest" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="5.4" r="2.7" stroke="currentColor" stroke-width="1.45"/>
+          <path d="M3 13.5c.6-2.5 2.5-3.9 5-3.9s4.4 1.4 5 3.9" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+        </svg>
+        <span id="accountBtnLabel" class="account-btn-label">Entrar</span>
+        <span id="accountSyncDot" class="account-sync-dot" hidden aria-hidden="true"></span>
       </button>
     </div>
   </header>
@@ -1360,6 +1370,134 @@
       </button>
     </div>
     <div id="statsBody" class="qq-body"></div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL: CUENTA Y SINCRONIZACIÓN EN LA NUBE
+       ======================================================================== -->
+  <div id="accountModal" class="qq-modal account-modal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle" hidden>
+    <div class="qq-header">
+      <div>
+        <h2 id="accountModalTitle" class="qq-title">Tu cuenta</h2>
+        <p id="accountModalSub" class="qq-sub">Guarda tu progreso en la nube y continúa desde cualquier dispositivo.</p>
+      </div>
+      <button id="closeAccountModalBtn" class="icon-btn" type="button" aria-label="Cerrar cuenta">
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="qq-body account-body">
+      <!-- Vista invitado: Login / Registro -->
+      <div id="accountGuestView">
+        <div class="account-tabs" role="tablist">
+          <button id="accountTabLogin" class="account-tab is-active" type="button" role="tab" aria-selected="true">Iniciar sesión</button>
+          <button id="accountTabRegister" class="account-tab" type="button" role="tab" aria-selected="false">Crear cuenta</button>
+        </div>
+
+        <p class="account-merge-hint">
+          Tu progreso local actual se fusionará automáticamente con tu cuenta al entrar. No perderás nada.
+        </p>
+
+        <div id="accountErrorBox" class="account-alert is-error" hidden></div>
+        <div id="accountOkBox" class="account-alert is-ok" hidden></div>
+
+        <!-- Formulario Login -->
+        <form id="accountLoginForm" class="account-form" novalidate>
+          <label class="account-field">
+            <span>Usuario o correo electrónico</span>
+            <input id="loginIdentifier" type="text" autocomplete="username" placeholder="tu_usuario o nombre@correo.com" required>
+          </label>
+          <label class="account-field">
+            <span>Contraseña</span>
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
+          </label>
+          <button id="loginSubmitBtn" class="btn-grade account-submit-btn" type="submit">Entrar y sincronizar</button>
+        </form>
+
+        <!-- Formulario Registro -->
+        <form id="accountRegisterForm" class="account-form" novalidate hidden>
+          <label class="account-field">
+            <span>Nombre de usuario *</span>
+            <input id="regUsername" type="text" autocomplete="username" placeholder="ej. alvaro_dev" required>
+            <small>3-30 caracteres: letras, números, punto, guion o guion bajo.</small>
+          </label>
+          <label class="account-field">
+            <span>Nombre visible (para certificado)</span>
+            <input id="regDisplayName" type="text" autocomplete="name" placeholder="ej. Álvaro Basildo">
+          </label>
+          <label class="account-field">
+            <span>Correo electrónico (opcional)</span>
+            <input id="regEmail" type="email" autocomplete="email" placeholder="nombre@correo.com">
+          </label>
+          <div class="account-field-row">
+            <label class="account-field">
+              <span>Contraseña *</span>
+              <input id="regPassword" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
+            </label>
+            <label class="account-field">
+              <span>Repetir contraseña *</span>
+              <input id="regPassword2" type="password" autocomplete="new-password" placeholder="Repite la contraseña" required>
+            </label>
+          </div>
+          <button id="regSubmitBtn" class="btn-grade account-submit-btn" type="submit">Crear cuenta y sincronizar</button>
+        </form>
+      </div>
+
+      <!-- Vista autenticado: Perfil y sincronización -->
+      <div id="accountSignedInView" hidden>
+        <div class="account-profile-card">
+          <div id="accountCardAvatar" class="account-card-avatar">U</div>
+          <div class="account-card-info">
+            <strong id="accountCardName">Usuario</strong>
+            <span id="accountCardMeta">@usuario</span>
+          </div>
+          <span id="accountSyncBadge" class="account-sync-badge">Sincronizado</span>
+        </div>
+
+        <div id="accountProfileError" class="account-alert is-error" hidden></div>
+        <div id="accountProfileOk" class="account-alert is-ok" hidden></div>
+
+        <div class="account-sync-bar">
+          <div>
+            <strong>Progreso en la nube</strong>
+            <p id="accountLastSyncText" class="account-sync-sub">Tu progreso se guarda automáticamente en tu cuenta.</p>
+          </div>
+          <button id="accountSyncNowBtn" class="secondary-btn" type="button">Sincronizar ahora</button>
+        </div>
+
+        <form id="accountProfileForm" class="account-form" novalidate>
+          <div class="account-field-row">
+            <label class="account-field">
+              <span>Nombre visible</span>
+              <input id="profDisplayName" type="text" autocomplete="name">
+            </label>
+            <label class="account-field">
+              <span>Correo electrónico</span>
+              <input id="profEmail" type="email" autocomplete="email" placeholder="Opcional">
+            </label>
+          </div>
+          <details class="account-pw-details">
+            <summary>Cambiar contraseña</summary>
+            <div class="account-field-row" style="margin-top: 10px;">
+              <label class="account-field">
+                <span>Contraseña actual</span>
+                <input id="profCurPassword" type="password" autocomplete="current-password" placeholder="••••••••">
+              </label>
+              <label class="account-field">
+                <span>Nueva contraseña</span>
+                <input id="profNewPassword" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+              </label>
+            </div>
+          </details>
+          <div class="account-profile-actions">
+            <button id="profSaveBtn" class="btn-grade" type="submit">Guardar cambios</button>
+            <button id="accountLogoutBtn" class="secondary-btn account-logout-btn" type="button">Cerrar sesión</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>

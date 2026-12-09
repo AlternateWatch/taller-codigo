@@ -1,0 +1,20 @@
+services:
+  tallercodigo:
+    build: .
+    container_name: tallercodigo
+    restart: unless-stopped
+    # Comparte la red local del servidor para conectar a MySQL en 127.0.0.1:3306
+    # sin tener que abrir MySQL hacia fuera.
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      - HOST=127.0.0.1
+      - PORT=8765
+      - PUBLIC_MODE=1
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1.5
