@@ -4373,9 +4373,11 @@ for paso, tema in enumerate(ruta, start=1):
         switchLessonTab("console");
         el.runStatus.textContent = result.error ? "Ejecución con error" : "Ejecutado";
       }
-      recordLessonAttempt(lesson, mode, code, result);
       tutorState.lastResults[lesson.id] = { error: result.error || null, tests: result.tests || [] };
-      tutorState.attempts[lesson.id] = (tutorState.attempts[lesson.id] || 0) + 1;
+      if (mode === "grade") {
+        recordLessonAttempt(lesson, mode, code, result);
+        tutorState.attempts[lesson.id] = (tutorState.attempts[lesson.id] || 0) + 1;
+      }
       updateTutorEffortBadge();
     } catch (err) {
       el.consoleOutput.className = "";
@@ -7313,7 +7315,7 @@ for paso, tema in enumerate(ruta, start=1):
       el.tutorEffortText.textContent = "Modo laboratorio libre";
       return;
     }
-    const histCount = (langProg().runHistory?.[lesson.id] || []).length;
+    const histCount = (langProg().history?.[lesson.id] || []).filter((h) => h.mode === "grade").length;
     const att = Math.max(tutorState.attempts[lesson.id] || 0, histCount);
     const curCode = (el.codeEditor?.value || "").trim();
     const startCode = (lesson.starter_code || "").trim();
@@ -7483,7 +7485,9 @@ for paso, tema in enumerate(ruta, start=1):
     const lesson = currentLesson();
     const isLesson = state.view === "lesson" && Boolean(lesson);
     const code = isLesson ? el.codeEditor.value : el.pgCodeEditor.value;
-    const histCount = isLesson ? (langProg().runHistory?.[lesson.id] || []).length : 0;
+    const histCount = isLesson
+      ? (langProg().history?.[lesson.id] || []).filter((h) => h.mode === "grade").length
+      : 0;
     const attempts = isLesson ? Math.max(tutorState.attempts[lesson.id] || 0, histCount) : 1;
 
     try {
