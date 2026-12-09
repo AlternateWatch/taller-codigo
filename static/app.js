@@ -1998,7 +1998,7 @@ for paso, tema in enumerate(ruta, start=1):
     function extractLocalSymbols(code, existingSet) {
       const locals = [];
       const seen = new Set(existingSet);
-      const declRe = /\b(?:def|fun|function|sub|procedure|class|record|interface|table|val|var|const|dim)\s+([A-Za-z_][A-Za-z0-9_]*)/gi;
+      const declRe = /\b(?:def|fun|function|sub|procedure|class|record|interface|table|object|val|var|const|dim)\s+([A-Za-z_][A-Za-z0-9_]*)/gi;
       let m;
       while ((m = declRe.exec(code)) !== null) {
         const name = m[1];
@@ -2006,6 +2006,15 @@ for paso, tema in enumerate(ruta, start=1):
         if (name.length >= 2 && !seen.has(low)) {
           seen.add(low);
           locals.push({ label: name, kind: "var", insert: name, detail: "Definido aquí" });
+        }
+      }
+      const xamlNameRe = /x:(?:Name|Key)\s*=\s*"([A-Za-z_][A-Za-z0-9_]*)"/g;
+      while ((m = xamlNameRe.exec(code)) !== null) {
+        const name = m[1];
+        const low = name.toLowerCase();
+        if (!seen.has(low)) {
+          seen.add(low);
+          locals.push({ label: name, kind: "prop", insert: name, detail: "Recurso / x:Name local" });
         }
       }
       const idRe = /\b([A-Za-z_][A-Za-z0-9_]{2,})\b/g;
@@ -2154,7 +2163,7 @@ for paso, tema in enumerate(ruta, start=1):
         return;
       }
 
-      const tokRe = syn === "xaml" ? /[A-Za-z_][A-Za-z0-9_.:=-]*$/ : /[A-Za-z_][A-Za-z0-9_.]*$/;
+      const tokRe = syn === "xaml" ? /[<{]?[A-Za-z_][A-Za-z0-9_.:=-]*$/ : /@?[A-Za-z_][A-Za-z0-9_.?]*$/;
       const tokMatch = lineBefore.match(tokRe);
       const rawQuery = tokMatch ? tokMatch[0] : "";
       const hasDot = rawQuery.includes(".");
@@ -2166,9 +2175,17 @@ for paso, tema in enumerate(ruta, start=1):
         return;
       }
 
-      const baseList = ext.completions[syn] || ext.completions.python || [];
-      const existingSet = new Set(baseList.map((x) => x.label.toLowerCase()));
-      const locals = extractLocalSymbols(val, existingSet).filter((x) => x.label.toLowerCase() !== rawQuery.toLowerCase());
+      const rawBase = ext.completions[syn] || ext.completions.python || [];
+      const baseSeen = new Set();
+      const baseList = [];
+      for (const item of rawBase) {
+        const k = item.label.toLowerCase();
+        if (!baseSeen.has(k)) {
+          baseSeen.add(k);
+          baseList.push(item);
+        }
+      }
+      const locals = extractLocalSymbols(val, baseSeen).filter((x) => x.label.toLowerCase() !== rawQuery.toLowerCase());
       const pool = [...baseList, ...locals];
 
       const qFull = rawQuery.toLowerCase();
@@ -2212,7 +2229,7 @@ for paso, tema in enumerate(ruta, start=1):
         matches = [...dotPrefix, ...dotSub];
       }
 
-      matches = matches.slice(0, 14);
+      matches = matches.slice(0, 18);
       if (!matches.length) {
         closeAc();
         return;
