@@ -1877,8 +1877,162 @@ for paso, tema in enumerate(ruta, start=1):
     if (syntax === "sql") return highlightSql(code);
     return highlightPython(code);
   }
+  const BRACKET_OPEN_TO_CLOSE = { "(": ")", "[": "]", "{": "}" };
+  const BRACKET_CLOSE_TO_OPEN = { ")": "(", "]": "[", "}": "{" };
+
+  function buildIgnoredCharMask(code, syntax) {
+    const n = code.length;
+    const mask = new Uint8Array(n);
+    let i = 0;
+    while (i < n) {
+      const ch = code[i];
+      const next = i + 1 < n ? code[i + 1] : "";
+      // Comentarios de bloque /* ... */ o <!-- ... -->
+      if (syntax === "xaml" && code.startsWith("<!--", i)) {
+        const end = code.indexOf("-->", i + 4);
+        const stop = end === -1 ? n : end + 3;
+        mask.fill(1, i, stop);
+        i = stop;
+        continue;
+      }
+      if ((syntax === "csharp" || syntax === "kotlin" || syntax === "al" || syntax === "sql") && ch === "/" && next === "*") {
+        const end = code.indexOf("*/", i + 2);
+        const stop = end === -1 ? n : end + 2;
+        mask.fill(1, i, stop);
+        i = stop;
+        continue;
+      }
+      // Comentarios de línea
+      if (
+        ((syntax === "csharp" || syntax === "kotlin" || syntax === "al") && ch === "/" && next === "/") ||
+        (syntax === "python" && ch === "#") ||
+        (syntax === "sql" && ch === "-" && next === "-") ||
+        (syntax === "vb" && ch === "'")
+      ) {
+        let stop = code.indexOf("\n", i);
+        if (stop === -1) stop = n;
+        mask.fill(1, i, stop);
+        i = stop;
+        continue;
+      }
+      // Cadenas con comillas dobles o simples
+      if (ch === '"' || (ch === "'" && syntax !== "vb")) {
+        const quote = ch;
+        mask[i] = 1;
+        i++;
+        while (i < n) {
+          mask[i] = 1;
+          if (code[i] === "\\" && syntax !== "sql" && syntax !== "vb" && syntax !== "al" && i + 1 < n) {
+            mask[i + 1] = 1;
+            i += 2;
+            continue;
+          }
+          if (code[i] === quote) {
+            i++;
+            break;
+          }
+          if (code[i] === "\n" && syntax !== "xaml") break;
+          i++;
+        }
+        continue;
+      }
+      i++;
+    }
+    return mask;
+  }
+
+  function findMatchingBracket(code, cursorPos, syntax) {
+    if (!code || cursorPos < 0 || cursorPos > code.length) return null;
+    const isBracket = (c) => Boolean(BRACKET_OPEN_TO_CLOSE[c] || BRACKET_CLOSE_TO_OPEN[c]);
+    let idx = -1;
+    if (cursorPos < code.length && isBracket(code[cursorPos])) {
+      idx = cursorPos;
+    } else if (cursorPos > 0 && isBracket(code[cursorPos - 1])) {
+      idx = cursorPos - 1;
+    } else {
+      return null;
+    }
+    const mask = buildIgnoredCharMask(code, syntax || "python");
+    if (mask[idx]) return null;
+
+    const ch = code[idx];
+    if (BRACKET_OPEN_TO_CLOSE[ch]) {
+      const target = BRACKET_OPEN_TO_CLOSE[ch];
+      let depth = 0;
+      for (let i = idx; i < code.length; i++) {
+        if (mask[i]) continue;
+        if (code[i] === ch) depth++;
+        else if (code[i] === target) {
+          depth--;
+          if (depth === 0) return { a: idx, b: i, matched: true };
+        }
+      }
+      return { a: idx, b: -1, matched: false };
+    }
+    const target = BRACKET_CLOSE_TO_OPEN[ch];
+    let depth = 0;
+    for (let i = idx; i >= 0; i--) {
+      if (mask[i]) continue;
+      if (code[i] === ch) depth++;
+      else if (code[i] === target) {
+        depth--;
+        if (depth === 0) return { a: i, b: idx, matched: true };
+      }
+    }
+    return { a: idx, b: -1, matched: false };
+  }
+
+  function applyBracketHighlightToHtml(html, posA, posB, isUnmatched) {
+    const cls = isUnmatched ? "tok-bracket-unmatched" : "tok-bracket-match";
+    const targets = new Set();
+    if (posA >= 0) targets.add(posA);
+    if (posB >= 0) targets.add(posB);
+    if (!targets.size) return html;
+
+    let out = "";
+    let srcIdx = 0;
+    let i = 0;
+    const n = html.length;
+    while (i < n) {
+      const ch = html[i];
+      if (ch === "<") {
+        const end = html.indexOf(">", i);
+        if (end === -1) {
+          out += html.slice(i);
+          break;
+        }
+        out += html.slice(i, end + 1);
+        i = end + 1;
+        continue;
+      }
+      let token;
+      if (ch === "&") {
+        const semi = html.indexOf(";", i);
+        if (semi !== -1 && semi - i <= 8) {
+          token = html.slice(i, semi + 1);
+          i = semi + 1;
+        } else {
+          token = ch;
+          i++;
+        }
+      } else {
+        token = ch;
+        i++;
+      }
+      if (targets.has(srcIdx)) {
+        out += `<span class="${cls}">${token}</span>`;
+      } else {
+        out += token;
+      }
+      srcIdx++;
+    }
+    return out;
+  }
+
   function createEditorController({ textarea, highlight, gutter, activeBar, cursorEl, getSyntax, onChange, onRun, onGrade, onFind }) {
     let errorLine = null;
+    let lastBaseHtml = "";
+    let lastBracketKey = "";
 
     function getActiveLine() {
       const pos = textarea.selectionStart || 0;
@@ -1897,6 +2051,22 @@ for paso, tema in enumerate(ruta, start=1):
       cursorEl.textContent = `Ln ${line}, Col ${col} (${total} lín.)`;
     }
 
+    function updateBracketHighlight(force = false) {
+      const syn = (getSyntax ? getSyntax() : null) || state.activeLangMeta?.syntax || state.activeLangId || "python";
+      const hasCollapsedCaret = document.activeElement === textarea && textarea.selectionStart === textarea.selectionEnd;
+      const match = hasCollapsedCaret
+        ? findMatchingBracket(textarea.value, textarea.selectionStart || 0, syn)
+        : null;
+      const key = match ? `${match.a}:${match.b}:${match.matched ? 1 : 0}` : "";
+      if (!force && key === lastBracketKey) return;
+      lastBracketKey = key;
+      highlight.innerHTML = match
+        ? applyBracketHighlightToHtml(lastBaseHtml, match.a, match.b, !match.matched)
+        : lastBaseHtml;
+      highlight.scrollTop = textarea.scrollTop;
+      highlight.scrollLeft = textarea.scrollLeft;
+    }
+
     function updateActiveBar() {
       const line = getActiveLine();
       const lineHeightPx = state.fontSize * EDITOR_LINE_HEIGHT;
@@ -1910,11 +2080,13 @@ for paso, tema in enumerate(ruta, start=1):
         rows[i].classList.toggle("is-error", errorLine === i + 1);
       }
       updateCursorMeta();
+      updateBracketHighlight();
     }
 
     function render() {
       const code = textarea.value;
-      highlight.innerHTML = highlightCode(code, getSyntax ? getSyntax() : undefined);
+      lastBaseHtml = highlightCode(code, getSyntax ? getSyntax() : undefined);
+      lastBracketKey = "__dirty__";
       const count = code.split("\n").length;
       const active = getActiveLine();
       let html = "";
@@ -1926,6 +2098,7 @@ for paso, tema in enumerate(ruta, start=1):
       }
       gutter.innerHTML = html;
       updateActiveBar();
+      updateBracketHighlight(true);
     }
 
     function syncScroll() {
@@ -2678,7 +2851,13 @@ for paso, tema in enumerate(ruta, start=1):
       syncScroll();
       closeAc();
     });
-    textarea.addEventListener("blur", closeAc);
+    textarea.addEventListener("blur", () => {
+      closeAc();
+      updateBracketHighlight();
+    });
+    textarea.addEventListener("select", () => {
+      updateBracketHighlight();
+    });
     textarea.addEventListener("click", () => {
       closeAc();
       updateActiveBar();
