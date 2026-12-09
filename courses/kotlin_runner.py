@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+from courses.compose_preview import render_compose_svg_data_uri
 from courses.compose_shim import COMPOSE_SHIM_CLASSES, COMPOSE_SHIM_KT, needs_compose_shim
 from courses.csharp_runner import snapshot_sandbox
 
@@ -36,6 +37,7 @@ INTERNAL_KT_FILES = {
     "_ComposeKit.kt",
     "_app.jar",
     "_kt_result.json",
+    "_compose_tree.json",
     "prueba_extra.txt",
     "test_log.txt",
     "resumen_test.json",
@@ -613,4 +615,13 @@ def execute_kotlin_in_sandbox(
         data = json.loads(res_path.read_text(encoding="utf-8"))
         data["files"] = files
         data["file_statuses"] = file_statuses
+        compose_tree_path = tmp / "_compose_tree.json"
+        if compose_tree_path.exists():
+            try:
+                tree = json.loads(compose_tree_path.read_text(encoding="utf-8"))
+                preview_uri = render_compose_svg_data_uri(tree)
+                if preview_uri:
+                    data["preview_image"] = preview_uri
+            except Exception:
+                pass
         return data

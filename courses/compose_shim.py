@@ -218,6 +218,39 @@ class _UiNode(
         if (children.isEmpty()) return head
         return head + "\n" + children.joinToString("\n") { it.prettyTree(indent + 1) }
     }
+
+    private fun jsonEsc(s: String): String {
+        val sb = StringBuilder(s.length + 4)
+        sb.append('"')
+        for (ch in s) {
+            when (ch) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> if (ch.code < 0x20) sb.append(String.format("\\u%04x", ch.code)) else sb.append(ch)
+            }
+        }
+        sb.append('"')
+        return sb.toString()
+    }
+
+    fun toJson(): String {
+        val pJson = props.entries
+            .filter { it.value != null }
+            .joinToString(",", "{", "}") { (k, v) ->
+                val vJson = when (v) {
+                    is Boolean -> v.toString()
+                    is Number -> v.toString()
+                    else -> jsonEsc(v.toString())
+                }
+                "${jsonEsc(k)}:$vJson"
+            }
+        val mJson = modifiers.joinToString(",", "[", "]") { jsonEsc(it) }
+        val cJson = children.joinToString(",", "[", "]") { it.toJson() }
+        return "{\"tag\":${jsonEsc(tag)},\"props\":$pJson,\"modifiers\":$mJson,\"children\":$cJson}"
+    }
 }
 
 object _ComposeRuntime {
@@ -351,10 +384,19 @@ class _ComposeSession(private val content: @Composable () -> Unit) {
     }
 }
 
-fun composeTree(content: @Composable () -> Unit): _ComposeSession = _ComposeSession(content)
+fun composeTree(content: @Composable () -> Unit): _ComposeSession {
+    val session = _ComposeSession(content)
+    try {
+        java.io.File("_compose_tree.json").writeText(session.root.toJson(), Charsets.UTF_8)
+    } catch (_: Throwable) {}
+    return session
+}
 
 fun renderCompose(content: @Composable () -> Unit): String {
     val session = _ComposeSession(content)
+    try {
+        java.io.File("_compose_tree.json").writeText(session.root.toJson(), Charsets.UTF_8)
+    } catch (_: Throwable) {}
     val out = session.root.children.joinToString("\n") { it.prettyTree(0) }
     session.dispose()
     return out
