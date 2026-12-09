@@ -2145,6 +2145,378 @@ for paso, tema in enumerate(ruta, start=1):
       if (onChange) onChange(textarea.value);
     }
 
+    function extractBalancedBlock(code, openBraceIdx) {
+      let depth = 0;
+      for (let i = openBraceIdx; i < code.length; i++) {
+        const ch = code[i];
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) return code.slice(openBraceIdx + 1, i);
+        }
+      }
+      return code.slice(openBraceIdx + 1);
+    }
+
+    function extractBalancedParens(code, openParenIdx) {
+      let depth = 0;
+      for (let i = openParenIdx; i < code.length; i++) {
+        const ch = code[i];
+        if (ch === "(") depth++;
+        else if (ch === ")") {
+          depth--;
+          if (depth === 0) return code.slice(openParenIdx + 1, i);
+        }
+      }
+      return "";
+    }
+
+    function extractLocalTypeModel(code, syn) {
+      const types = new Map(); // TypeName -> [{ label, kind, insert, detail, typeName }]
+      const parents = new Map(); // ChildType -> ParentType
+      const vars = new Map(); // varName -> TypeName
+      const elemTypes = new Map(); // listVarName -> ElementType
+
+      function addMember(typeName, member) {
+        if (!typeName || !member || !member.label) return;
+        if (!types.has(typeName)) types.set(typeName, []);
+        const list = types.get(typeName);
+        if (!list.some((m) => m.label === member.label && m.kind === member.kind)) {
+          list.push(member);
+        }
+      }
+
+      const cleanType = (raw) => {
+        if (!raw) return "";
+        return raw.trim().replace(/\?$/, "").split("<")[0].trim();
+      };
+
+      const extractGenericElem = (raw) => {
+        if (!raw) return "";
+        const m = raw.match(/(?:List|MutableList|Set|MutableSet|Sequence|Array|Iterable|IEnumerable|ObservableCollection|StateFlow|MutableStateFlow)\s*<\s*([A-Za-z_][A-Za-z0-9_]*)/);
+        if (m) return m[1];
+        const mVb = raw.match(/(?:List|IEnumerable)\s*\(\s*Of\s+([A-Za-z_][A-Za-z0-9_]*)/i);
+        return mVb ? mVb[1] : "";
+      };
+
+      // 1) Clases, data class, sealed interface, object, enum class, record (Kotlin / C#)
+      if (syn === "kotlin" || syn === "csharp") {
+        const typeDeclRe = /(?:^|\s)(?:(?:public|private|internal|protected|open|abstract|sealed|data|inner|static|readonly|partial|enum)\s+)*(?:class|interface|object|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
+        let m;
+        while ((m = typeDeclRe.exec(code)) !== null) {
+          const tName = m[1];
+          if (!types.has(tName)) types.set(tName, []);
+          let cursor = m.index + m[0].length;
+          // Saltar genéricos <T> si hay
+          while (cursor < code.length && /\s/.test(code[cursor])) cursor++;
+          if (code[cursor] === "<") {
+            const closeG = code.indexOf(">", cursor);
+            if (closeG !== -1) cursor = closeG + 1;
+          }
+          while (cursor < code.length && /\s/.test(code[cursor])) cursor++;
+
+          // Constructor primario (...) — Kotlin data class / C# record
+          if (code[cursor] === "(") {
+            const params = extractBalancedParens(code, cursor);
+            cursor += params.length + 2;
+            if (syn === "kotlin") {
+              const ktPropRe = /\b(?:val|var)\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*(?:<[^>]+>)?\??)/g;
+              let pm;
+              while ((pm = ktPropRe.exec(params)) !== null) {
+                const pName = pm[1];
+                const pType = cleanType(pm[2]);
+                addMember(tName, {
+                  label: pName,
+                  kind: "prop",
+                  insert: pName,
+                  detail: `${pm[2].trim()} (propiedad de ${tName})`,
+                  typeName: pType,
+                });
+              }
+            } else {
+              const csPropRe = /([A-Za-z_][A-Za-z0-9_<>?]*)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
+              let pm;
+              while ((pm = csPropRe.exec(params)) !== null) {
+                const pType = cleanType(pm[1]);
+                const pName = pm[2];
+                if (/^(in|out|ref|params)$/.test(pType)) continue;
+                addMember(tName, {
+                  label: pName,
+                  kind: "prop",
+                  insert: pName,
+                  detail: `${pm[1].trim()} (propiedad de ${tName})`,
+                  typeName: pType,
+                });
+              }
+            }
+          }
+
+          // Herencia (: SuperClase) y detección exacta de cuerpo { ... } de ESTA clase
+          const lineRestEnd = code.indexOf("\n", cursor);
+          const sameLine = code.slice(cursor, lineRestEnd === -1 ? code.length : lineRestEnd);
+          const inheritM = sameLine.match(/:\s*([A-Za-z_][A-Za-z0-9_]*)/);
+          if (inheritM && inheritM[1] !== tName) {
+            parents.set(tName, inheritM[1]);
+          }
+          // El cuerpo { solo pertenece a esta clase si está en la misma línea o justo tras la cabecera
+          const braceInSameLine = sameLine.indexOf("{");
+          const braceAbsIdx = braceInSameLine !== -1
+            ? cursor + braceInSameLine
+            : (lineRestEnd !== -1 && /^\s*\{/.test(code.slice(lineRestEnd + 1, lineRestEnd + 30))
+                ? code.indexOf("{", lineRestEnd + 1)
+                : -1);
+
+          // Cuerpo { ... }
+          if (braceAbsIdx !== -1) {
+            const body = extractBalancedBlock(code, braceAbsIdx);
+            if (syn === "kotlin") {
+              // Propiedades val/var en cuerpo
+              const bodyPropRe = /^\s*(?:override\s+|open\s+|private\s+|internal\s+)?(?:val|var)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*:\s*([A-Za-z_][A-Za-z0-9_]*(?:<[^>]+>)?\??))?/gm;
+              let bm;
+              while ((bm = bodyPropRe.exec(body)) !== null) {
+                const pName = bm[1];
+                const rawT = (bm[2] || "").trim();
+                addMember(tName, {
+                  label: pName,
+                  kind: "prop",
+                  insert: pName,
+                  detail: rawT ? `${rawT} (propiedad de ${tName})` : `Propiedad de ${tName}`,
+                  typeName: cleanType(rawT),
+                });
+              }
+              // Métodos fun en cuerpo
+              const bodyFunRe = /^\s*(?:override\s+|open\s+|suspend\s+)?fun\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/gm;
+              while ((bm = bodyFunRe.exec(body)) !== null) {
+                const fName = bm[1];
+                const hasArgs = bm[2].trim().length > 0;
+                addMember(tName, {
+                  label: fName,
+                  kind: "fn",
+                  insert: hasArgs ? `${fName}($0)` : `${fName}()`,
+                  detail: `Método de ${tName}`,
+                  typeName: "",
+                });
+              }
+              // Subtipos dentro de sealed interface / companion object
+              const nestedTypeRe = /\b(?:data\s+)?(?:class|object)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
+              while ((bm = nestedTypeRe.exec(body)) !== null) {
+                const subName = bm[1];
+                addMember(tName, {
+                  label: subName,
+                  kind: "type",
+                  insert: subName,
+                  detail: `Variante de ${tName}`,
+                  typeName: subName,
+                });
+              }
+              // Constantes de enum class
+              if (/\benum\s+class\b/.test(m[0])) {
+                const enumVals = body.split(";")[0].split(",");
+                for (const ev of enumVals) {
+                  const em = ev.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)/);
+                  if (em) {
+                    addMember(tName, {
+                      label: em[1],
+                      kind: "prop",
+                      insert: em[1],
+                      detail: `Valor de enum ${tName}`,
+                      typeName: tName,
+                    });
+                  }
+                }
+              }
+            } else {
+              // C#: propiedades { get; set; } y métodos
+              const csBodyPropRe = /^\s*(?:public|internal|protected)\s+(?:virtual\s+|override\s+|required\s+)?([A-Za-z_][A-Za-z0-9_<>?]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\{|=>)/gm;
+              let bm;
+              while ((bm = csBodyPropRe.exec(body)) !== null) {
+                addMember(tName, {
+                  label: bm[2],
+                  kind: "prop",
+                  insert: bm[2],
+                  detail: `${bm[1]} (propiedad de ${tName})`,
+                  typeName: cleanType(bm[1]),
+                });
+              }
+              const csBodyMetRe = /^\s*(?:public|internal|protected)\s+(?:static\s+|async\s+|virtual\s+|override\s+)?[A-Za-z_][A-Za-z0-9_<>?]*\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/gm;
+              while ((bm = csBodyMetRe.exec(body)) !== null) {
+                const fName = bm[1];
+                if (fName === tName) continue;
+                const hasArgs = bm[2].trim().length > 0;
+                addMember(tName, {
+                  label: fName,
+                  kind: "fn",
+                  insert: hasArgs ? `${fName}($0)` : `${fName}()`,
+                  detail: `Método de ${tName}`,
+                  typeName: "",
+                });
+              }
+            }
+          }
+        }
+      } else if (syn === "python") {
+        const pyClassRe = /^class\s+([A-Za-z_][A-Za-z0-9_]*)(?:\(([A-Za-z_][A-Za-z0-9_]*)\))?\s*:/gm;
+        const classMatches = [...code.matchAll(pyClassRe)];
+        for (let i = 0; i < classMatches.length; i++) {
+          const cm = classMatches[i];
+          const tName = cm[1];
+          if (cm[2]) parents.set(tName, cm[2]);
+          const startIdx = cm.index + cm[0].length;
+          const endIdx = i + 1 < classMatches.length ? classMatches[i + 1].index : code.length;
+          const body = code.slice(startIdx, endIdx);
+          let bm;
+          const selfAttrRe = /self\.([A-Za-z_][A-Za-z0-9_]*)\s*=/g;
+          while ((bm = selfAttrRe.exec(body)) !== null) {
+            addMember(tName, { label: bm[1], kind: "prop", insert: bm[1], detail: `Atributo de ${tName}`, typeName: "" });
+          }
+          const pyDefRe = /^\s+def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/gm;
+          while ((bm = pyDefRe.exec(body)) !== null) {
+            const fName = bm[1];
+            if (fName.startsWith("__")) continue;
+            const args = bm[2].split(",").map((s) => s.trim()).filter((s) => s && s !== "self");
+            addMember(tName, {
+              label: fName,
+              kind: "fn",
+              insert: args.length ? `${fName}($0)` : `${fName}()`,
+              detail: `Método de ${tName}`,
+              typeName: "",
+            });
+          }
+        }
+      } else if (syn === "vb") {
+        const vbClassRe = /^\s*(?:Public\s+|Friend\s+)?Class\s+([A-Za-z_][A-Za-z0-9_]*)([\s\S]*?)^\s*End\s+Class/gim;
+        let cm;
+        while ((cm = vbClassRe.exec(code)) !== null) {
+          const tName = cm[1];
+          const body = cm[2];
+          let bm;
+          const vbPropRe = /^\s*(?:Public\s+|ReadOnly\s+|WriteOnly\s+)*Property\s+([A-Za-z_][A-Za-z0-9_]*)\s+As\s+([A-Za-z_][A-Za-z0-9_() ]*)/gim;
+          while ((bm = vbPropRe.exec(body)) !== null) {
+            addMember(tName, { label: bm[1], kind: "prop", insert: bm[1], detail: `${bm[2].trim()} (propiedad de ${tName})`, typeName: cleanType(bm[2]) });
+          }
+          const vbMetRe = /^\s*(?:Public\s+|Friend\s+)?(?:Function|Sub)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/gim;
+          while ((bm = vbMetRe.exec(body)) !== null) {
+            if (bm[1].toLowerCase() === "new") continue;
+            const hasArgs = bm[2].trim().length > 0;
+            addMember(tName, { label: bm[1], kind: "fn", insert: hasArgs ? `${bm[1]}($0)` : `${bm[1]}()`, detail: `Método de ${tName}`, typeName: "" });
+          }
+        }
+      }
+
+      // 2) Inferencia de tipos de variables y parámetros
+      if (syn === "kotlin") {
+        // Parámetros y declaraciones tipadas: nombre: Tipo o val nombre: Tipo
+        const ktTypedRe = /\b([a-z_][A-Za-z0-9_]*)\s*:\s*([A-Z][A-Za-z0-9_]*(?:<[^>]+>)?\??)/g;
+        let vm;
+        while ((vm = ktTypedRe.exec(code)) !== null) {
+          const vName = vm[1];
+          const rawT = vm[2].trim();
+          const baseT = cleanType(rawT);
+          const elemT = extractGenericElem(rawT);
+          if (elemT) elemTypes.set(vName, elemT);
+          if (types.has(baseT)) vars.set(vName, baseT);
+        }
+        // Constructores / llamadas: val x = Alumno(...) o val xs = listOf(Pedido(...))
+        const ktCtorRe = /\b(?:val|var)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Z][A-Za-z0-9_]*)\s*(?:\(|(?:\.[A-Za-z_][A-Za-z0-9_]*\s*\())/g;
+        while ((vm = ktCtorRe.exec(code)) !== null) {
+          if (types.has(vm[2])) vars.set(vm[1], vm[2]);
+        }
+        const ktListOfRe = /\b(?:val|var)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:listOf|mutableListOf|setOf|mutableSetOf)\s*(?:<\s*([A-Z][A-Za-z0-9_]*)\s*>)?\s*\(\s*([A-Z][A-Za-z0-9_]*)?/g;
+        while ((vm = ktListOfRe.exec(code)) !== null) {
+          const et = vm[2] || vm[3] || "";
+          if (et && types.has(et)) elemTypes.set(vm[1], et);
+        }
+        // Bucles for (item in lista)
+        const ktForRe = /\bfor\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([A-Za-z_][A-Za-z0-9_]*)\s*\)/g;
+        while ((vm = ktForRe.exec(code)) !== null) {
+          const et = elemTypes.get(vm[2]);
+          if (et) vars.set(vm[1], et);
+        }
+      } else if (syn === "csharp") {
+        const csTypedRe = /\b([A-Z][A-Za-z0-9_<>?]*)\s+([a-z_][A-Za-z0-9_]*)\b/g;
+        let vm;
+        while ((vm = csTypedRe.exec(code)) !== null) {
+          const baseT = cleanType(vm[1]);
+          const elemT = extractGenericElem(vm[1]);
+          if (elemT) elemTypes.set(vm[2], elemT);
+          if (types.has(baseT)) vars.set(vm[2], baseT);
+        }
+        const csNewRe = /\bvar\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*new\s+([A-Z][A-Za-z0-9_]*)\s*(?:\(|\{)/g;
+        while ((vm = csNewRe.exec(code)) !== null) {
+          if (types.has(vm[2])) vars.set(vm[1], vm[2]);
+        }
+      } else if (syn === "python") {
+        const pyCtorRe = /\b([a-z_][A-Za-z0-9_]*)\s*=\s*([A-Z][A-Za-z0-9_]*)\s*\(/g;
+        let vm;
+        while ((vm = pyCtorRe.exec(code)) !== null) {
+          if (types.has(vm[2])) vars.set(vm[1], vm[2]);
+        }
+        const pyAnnRe = /\b([a-z_][A-Za-z0-9_]*)\s*:\s*([A-Z][A-Za-z0-9_]*)/g;
+        while ((vm = pyAnnRe.exec(code)) !== null) {
+          if (types.has(vm[2])) vars.set(vm[1], vm[2]);
+        }
+      } else if (syn === "vb") {
+        const vbDimRe = /\b(?:Dim|ByVal|ByRef)\s+([A-Za-z_][A-Za-z0-9_]*)\s+As\s+(?:New\s+)?([A-Za-z_][A-Za-z0-9_]*)/gi;
+        let vm;
+        while ((vm = vbDimRe.exec(code)) !== null) {
+          if (types.has(vm[2])) vars.set(vm[1].toLowerCase(), vm[2]);
+        }
+      }
+
+      function getAllMembersOfType(tName, visited = new Set()) {
+        if (!tName || visited.has(tName)) return [];
+        visited.add(tName);
+        const own = types.get(tName) || [];
+        const parent = parents.get(tName);
+        if (!parent) return [...own];
+        const inherited = getAllMembersOfType(parent, visited);
+        const seen = new Set(own.map((m) => m.label));
+        return [...own, ...inherited.filter((m) => !seen.has(m.label))];
+      }
+
+      return { types, parents, vars, elemTypes, getAllMembersOfType };
+    }
+
+    function resolveMemberSuggestions(code, pos, rawQuery, syn) {
+      const model = extractLocalTypeModel(code, syn);
+      if (model.types.size === 0) return [];
+      const lastDotIdx = rawQuery.lastIndexOf(".");
+      if (lastDotIdx === -1) return [];
+      const chainRaw = rawQuery.slice(0, lastDotIdx).replace(/\?/g, "");
+      const chain = chainRaw.split(".").filter(Boolean);
+      if (!chain.length) return [];
+
+      let curType = "";
+      const head = chain[0];
+      if (model.types.has(head)) {
+        curType = head;
+      } else if (model.vars.has(head)) {
+        curType = model.vars.get(head);
+      } else if (syn === "vb" && model.vars.has(head.toLowerCase())) {
+        curType = model.vars.get(head.toLowerCase());
+      } else if (syn === "kotlin" && head === "it") {
+        // Detectar tipo del elemento dentro de lista.filter { it. } o similar
+        const beforePos = code.slice(Math.max(0, pos - 400), pos);
+        const lambdaM = beforePos.match(/([A-Za-z_][A-Za-z0-9_]*)\s*(?:\.[A-Za-z_][A-Za-z0-9_]*\s*(?:\([^)]*\))?\s*)*\.(?:filter|map|forEach|sortedBy|sortedByDescending|groupBy|sumOf|any|all|none|count|find|firstOrNull|mapNotNull|distinctBy|takeIf|let)\s*\{[^}]*$/);
+        if (lambdaM && model.elemTypes.has(lambdaM[1])) {
+          curType = model.elemTypes.get(lambdaM[1]);
+        }
+      }
+
+      // Resolver propiedades encadenadas (ej. alumno.curso.profesor.)
+      for (let i = 1; i < chain.length && curType; i++) {
+        const seg = chain[i];
+        const members = model.getAllMembersOfType(curType);
+        const found = members.find((m) => m.label === seg || (syn === "vb" && m.label.toLowerCase() === seg.toLowerCase()));
+        curType = found && found.typeName ? found.typeName : "";
+      }
+
+      if (curType && model.types.has(curType)) {
+        return model.getAllMembersOfType(curType);
+      }
+      return [];
+    }
+
     function updateAc(forceOpen = false) {
       const ext = window.TALLER_EXTRAS;
       if (!ext || !ext.completions) return;
@@ -2211,22 +2583,41 @@ for paso, tema in enumerate(ruta, start=1):
 
       let matches = [...prefixMatches, ...memberMatches, ...subMatches];
 
-      // 2) Si escribió "variable." o "variable.sp", sugerir métodos/propiedades tras el punto
+      // 2) Si escribió "variable." o "variable.cur", sugerir primero propiedades/métodos de su clase
       if (hasDot && matches.length === 0) {
         replaceMemberOnly = true;
+        const typeMembers = resolveMemberSuggestions(val, pos, rawQuery, syn);
+        const typePrefix = [];
+        const typeSub = [];
+        const seenMember = new Set();
+        for (const item of typeMembers) {
+          const lLow = item.label.toLowerCase();
+          if (seenMember.has(lLow)) continue;
+          if (!qMem || lLow.startsWith(qMem)) {
+            if (lLow !== qMem || forceOpen) {
+              seenMember.add(lLow);
+              typePrefix.push(item);
+            }
+          } else if (qMem.length >= 2 && lLow.includes(qMem)) {
+            seenMember.add(lLow);
+            typeSub.push(item);
+          }
+        }
+
         const dotPrefix = [];
         const dotSub = [];
         for (const item of baseList) {
           if (item.kind !== "fn" && item.kind !== "prop") continue;
           if (item.label.includes(".")) continue;
           const lLow = item.label.toLowerCase();
+          if (seenMember.has(lLow)) continue;
           if (!qMem || lLow.startsWith(qMem)) {
             if (lLow !== qMem || forceOpen) dotPrefix.push(item);
           } else if (qMem.length >= 2 && lLow.includes(qMem)) {
             dotSub.push(item);
           }
         }
-        matches = [...dotPrefix, ...dotSub];
+        matches = [...typePrefix, ...typeSub, ...dotPrefix, ...dotSub];
       }
 
       matches = matches.slice(0, 18);
