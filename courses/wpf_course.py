@@ -84,26 +84,32 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "XAML es un lenguaje basado en XML para declarar interfaces WPF. Cada etiqueta instancia un objeto real de .NET (<Button> crea un System.Windows.Controls.Button). Border solo admite un hijo (por ejemplo un StackPanel), mientras que StackPanel apila varios controles en vertical u horizontal."
+                "text": "XAML es un lenguaje basado en XML para declarar interfaces WPF: cada etiqueta crea un control real de .NET (por ejemplo `<Button>` crea un botón). `Border` dibuja un contenedor con fondo, borde y esquinas redondeadas, pero solo admite un hijo; dentro suele ir un `StackPanel`, que apila varios controles en vertical por defecto (o en horizontal con `Orientation=\"Horizontal\"`)."
+            },
+            {
+                "type": "p",
+                "text": "Para mostrar texto fijo (títulos o etiquetas) usa `TextBlock`; para que el usuario escriba texto usa `TextBox`; y para acciones usa `Button` con su etiqueta en `Content`."
             },
             {
                 "type": "table",
-                "headers": ["Propiedad", "Efecto visual", "Ejemplo"],
+                "headers": ["Elemento / atributo", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ["Margin", "Espacio EXTERIOR alrededor del control", "Margin=\"0,8,0,0\" (izq,arr,der,abj)"],
-                    ["Padding", "Espacio INTERIOR del control", "Padding=\"16\" o \"14,8\""],
-                    ["x:Name", "Identificador del control para C# o bindings", "x:Name=\"BtnGuardar\""],
-                    ["CornerRadius", "Esquinas redondeadas en Border", "CornerRadius=\"10\""],
+                    ["Border", "Contenedor decorativo de un solo hijo (fondo, borde, esquinas)", "CornerRadius=\"12\" Padding=\"20\""],
+                    ["StackPanel", "Apila controles uno tras otro (vertical por defecto)", "Orientation=\"Horizontal\""],
+                    ["TextBlock / TextBox", "TextBlock muestra texto fijo; TextBox es editable", "FontWeight=\"Bold\""],
+                    ["Button", "Botón clicable con texto en Content", "Content=\"Entrar\""],
+                    ["Margin / Padding", "Margin separa por fuera; Padding separa por dentro", "Margin=\"0,10,0,0\" (izq,arr,der,abj)"],
+                    ["x:Name", "Da nombre único al control para C# o bindings", "x:Name=\"BtnEntrar\""],
                 ]
             },
             {
                 "type": "code",
-                "label": "Tarjeta básica con StackPanel",
-                "code": '<Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1"\n        CornerRadius="10" Padding="18">\n    <StackPanel>\n        <TextBlock Text="Nuevo contacto" FontSize="18" FontWeight="Bold"/>\n        <TextBox x:Name="TxtEmail" Margin="0,10,0,0" Padding="6"/>\n        <Button x:Name="BtnEnviar" Content="Enviar" Margin="0,10,0,0"/>\n    </StackPanel>\n</Border>'
+                "label": "Tarjeta básica con Border y StackPanel",
+                "code": '<!-- Border solo admite un hijo; CornerRadius redondea esquinas y Padding separa por dentro -->\n<Border Background="White" BorderBrush="#CBD5E1" BorderThickness="1"\n        CornerRadius="12" Padding="18">\n    <!-- StackPanel apila los controles en vertical por defecto -->\n    <StackPanel>\n        <TextBlock Text="Nuevo contacto" FontSize="18" FontWeight="Bold"/>\n        <!-- x:Name identifica el control; Margin="izq,arr,der,abj" añade espacio exterior -->\n        <TextBox x:Name="TxtEmail" Margin="0,10,0,0" Padding="6"/>\n        <Button x:Name="BtnEnviar" Content="Enviar" Margin="0,10,0,0"\n                HorizontalAlignment="Left"/>\n    </StackPanel>\n</Border>'
             },
             {
                 "type": "tip",
-                "text": "En este taller no hace falta escribir los xmlns en cada ejercicio (se añaden automáticamente si faltan), aunque puedes incluirlos si quieres practicar un archivo completo. Pulsa «Ejecutar» para ver tu diseño WPF real."
+                "text": "En este taller no hace falta escribir los `xmlns` en cada ejercicio (se añaden automáticamente si faltan). Pulsa «Ejecutar» para ver tu diseño WPF renderizado al instante."
             }
         ],
         "quiz": {
@@ -185,25 +191,31 @@ check("Incluye Button con x:Name='BtnEntrar' y Content='Entrar'",
         "theory": [
             {
                 "type": "p",
-                "text": "Grid es el panel más importante de WPF. Divide el espacio en filas y columnas con tres tipos de medida: fija (120), automática según contenido (Auto) y proporcional (*, 2*). Las filas y columnas empiezan a contarse desde 0."
+                "text": "`Grid` es el panel de cuadrícula más usado en WPF. Primero defines cuántas filas (`Grid.RowDefinitions`) y columnas (`Grid.ColumnDefinitions`) necesitas, y después colocas cada control en su celda con `Grid.Row` y `Grid.Column` (ambos empiezan en `0`)."
+            },
+            {
+                "type": "p",
+                "text": "Cada fila o columna puede medir píxeles fijos (`120`), ajustarse al contenido (`Auto`) o repartirse el espacio libre de forma proporcional (`*`, `2*`). Si un botón o título debe cruzar varias columnas, añade `Grid.ColumnSpan`."
             },
             {
                 "type": "table",
-                "headers": ["Medida", "Comportamiento", "Cuándo usarla"],
+                "headers": ["Medida / atributo", "Comportamiento", "Ejemplo"],
                 "rows": [
-                    ["Auto", "Se ajusta exactamente al tamaño del hijo", "Etiquetas de texto, botones, cabeceras"],
-                    ["*", "Ocupa todo el espacio restante", "Campos TextBox, área principal"],
-                    ["2* / 1*", "Reparte proporcionalmente (2/3 y 1/3)", "Paneles divididos responsivos"],
+                    ["Auto", "Se ajusta al tamaño exacto de su contenido", "ColumnDefinition Width=\"Auto\""],
+                    ["*", "Ocupa todo el espacio restante disponible", "ColumnDefinition Width=\"*\""],
+                    ["2* / 1*", "Reparte el espacio libre en proporción (2/3 y 1/3)", "ColumnDefinition Width=\"2*\""],
+                    ["Grid.Row / Grid.Column", "Coloca el control en la fila y columna indicadas (base 0)", "Grid.Row=\"1\" Grid.Column=\"1\""],
+                    ["Grid.ColumnSpan", "Hace que el control abarque varias columnas seguidas", "Grid.Row=\"2\" Grid.ColumnSpan=\"2\""],
                 ]
             },
             {
                 "type": "code",
                 "label": "Grid de 2 filas y 2 columnas",
-                "code": '<Grid>\n    <Grid.ColumnDefinitions>\n        <ColumnDefinition Width="Auto"/>\n        <ColumnDefinition Width="*"/>\n    </Grid.ColumnDefinitions>\n    <Grid.RowDefinitions>\n        <RowDefinition Height="Auto"/>\n        <RowDefinition Height="Auto"/>\n    </Grid.RowDefinitions>\n    <TextBlock Text="Nombre:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>\n    <TextBox Grid.Row="0" Grid.Column="1" Margin="10,0,0,0"/>\n    <Button Content="Guardar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0"/>\n</Grid>'
+                "code": '<Grid>\n    <!-- Columna 0 ajustada a la etiqueta; columna 1 estira el TextBox -->\n    <Grid.ColumnDefinitions>\n        <ColumnDefinition Width="Auto"/>\n        <ColumnDefinition Width="*"/>\n    </Grid.ColumnDefinitions>\n    <Grid.RowDefinitions>\n        <RowDefinition Height="Auto"/>\n        <RowDefinition Height="Auto"/>\n    </Grid.RowDefinitions>\n\n    <!-- Fila 0: etiqueta en col 0 y campo en col 1 -->\n    <TextBlock Text="Nombre:" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>\n    <TextBox Grid.Row="0" Grid.Column="1" Margin="10,0,0,0"/>\n    <!-- Fila 1: el botón cruza las 2 columnas con Grid.ColumnSpan -->\n    <Button Content="Guardar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0"/>\n</Grid>'
             },
             {
                 "type": "warn",
-                "text": "Si olvidas indicar Grid.Row o Grid.Column en un control, WPF lo coloca en la celda (0, 0) encima del anterior."
+                "text": "Si olvidas indicar `Grid.Row` o `Grid.Column` en un control, WPF lo coloca en la celda `(0, 0)` encima del control anterior."
             }
         ],
         "quiz": {
@@ -299,16 +311,30 @@ check("BtnGuardar en fila 2 con Grid.ColumnSpan='2'",
         "theory": [
             {
                 "type": "p",
-                "text": "DockPanel acopla cada hijo a un borde mediante la propiedad adjunta DockPanel.Dock (Top, Bottom, Left, Right). Con LastChildFill=\"True\" (activo por defecto), el último hijo rellena automáticamente todo el centro restante. WrapPanel coloca elementos en fila y salta de línea cuando no caben."
+                "text": "`DockPanel` es ideal para montar el esqueleto clásico de una aplicación de escritorio: cabecera arriba, pie abajo, menú lateral y contenido central. Cada hijo se pega a un borde con la propiedad adjunta `DockPanel.Dock` (`Top`, `Bottom`, `Left` o `Right`), y con `LastChildFill=\"True\"` (activo por defecto) el último hijo rellena automáticamente el centro libre."
+            },
+            {
+                "type": "p",
+                "text": "`WrapPanel` coloca sus hijos en fila horizontal y salta automáticamente a la línea siguiente cuando no caben, igual que las palabras en un párrafo."
+            },
+            {
+                "type": "table",
+                "headers": ["Panel / atributo", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["DockPanel", "Acopla hijos a los bordes y deja un área central", "DockPanel Height=\"240\" LastChildFill=\"True\""],
+                    ["DockPanel.Dock", "Elige el borde al que se pega cada hijo", "DockPanel.Dock=\"Top\" / Bottom / Left / Right"],
+                    ["LastChildFill", "Hace que el último hijo ocupe todo el espacio sobrante", "LastChildFill=\"True\""],
+                    ["WrapPanel", "Coloca controles en fila y salta de línea al quedarse sin ancho", "WrapPanel con varios Button"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Estructura de app con DockPanel",
-                "code": '<DockPanel Height="220">\n    <Border DockPanel.Dock="Top" Background="#0F172A" Padding="10">\n        <TextBlock Text="Mi Aplicación" Foreground="White"/>\n    </Border>\n    <Border DockPanel.Dock="Left" Width="120" Background="#F1F5F9"/>\n    <!-- El último hijo llena el espacio sobrante -->\n    <Border Background="White" Padding="14"/>\n</DockPanel>'
+                "label": "Estructura de app con DockPanel y WrapPanel",
+                "code": '<DockPanel Height="220" LastChildFill="True">\n    <!-- Cabecera y pie primero para que ocupen todo el ancho -->\n    <Border DockPanel.Dock="Top" Background="#0F172A" Padding="10">\n        <TextBlock Text="Mi Aplicación" Foreground="White"/>\n    </Border>\n    <Border DockPanel.Dock="Bottom" Background="#E2E8F0" Padding="8,4"/>\n    <Border DockPanel.Dock="Left" Width="120" Background="#F1F5F9"/>\n\n    <!-- Último hijo: sin DockPanel.Dock, rellena el centro automáticamente -->\n    <Border Background="White" Padding="14">\n        <WrapPanel>\n            <Button Content="Nuevo" Margin="0,0,8,8"/>\n            <Button Content="Exportar" Margin="0,0,8,8"/>\n        </WrapPanel>\n    </Border>\n</DockPanel>'
             },
             {
                 "type": "tip",
-                "text": "El orden de los hijos dentro de DockPanel importa: si pones Top antes que Left, la cabecera cubre todo el ancho superior."
+                "text": "El orden de los hijos dentro de `DockPanel` importa: si declaras `Top` y `Bottom` antes que `Left`, la cabecera y el pie cubren todo el ancho y la barra lateral encaja entre ambos."
             }
         ],
         "quiz": {
@@ -404,16 +430,30 @@ check("Contenido central incluye WrapPanel con al menos 3 hijos",
         "theory": [
             {
                 "type": "p",
-                "text": "Repetir códigos hexadecimales (#0284C7) por toda la app dificulta cambiar de tema. En WPF defines SolidColorBrush reutilizables dentro de *.Resources con una clave única x:Key y los consumes con {StaticResource Clave}."
+                "text": "Repetir códigos hexadecimales (`#0284C7`) por toda la interfaz complica cambiar el diseño después. En WPF puedes centralizar tu paleta declarando pinceles `SolidColorBrush` dentro del diccionario `Resources` de un contenedor (como `<Border.Resources>` o `<Window.Resources>`)."
+            },
+            {
+                "type": "p",
+                "text": "Cada recurso lleva un identificador único `x:Key` y se reutiliza en cualquier propiedad de color (`Background`, `Foreground`, `BorderBrush`) con `{StaticResource Clave}`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Border.Resources", "Diccionario donde declaras recursos del contenedor y sus hijos", "<Border.Resources>...</Border.Resources>"],
+                    ["SolidColorBrush", "Crea un pincel de color sólido reutilizable", "SolidColorBrush Color=\"#0D9488\""],
+                    ["x:Key", "Nombre único obligatorio para recuperar el recurso", "x:Key=\"ColorPrimario\""],
+                    ["{StaticResource ...}", "Aplica el recurso definido en Resources", "Background=\"{StaticResource ColorPrimario}\""],
+                ]
             },
             {
                 "type": "code",
                 "label": "Diccionario de pinceles reutilizables",
-                "code": '<Border Padding="18" Background="White">\n    <Border.Resources>\n        <SolidColorBrush x:Key="MarcaBrush" Color="#0284C7"/>\n    </Border.Resources>\n    <Button Content="Acción" Background="{StaticResource MarcaBrush}" Foreground="White"/>\n</Border>'
+                "code": '<Border Padding="18" Background="White">\n    <!-- 1. Declara los pinceles con x:Key antes de usarlos -->\n    <Border.Resources>\n        <SolidColorBrush x:Key="MarcaBrush" Color="#0284C7"/>\n    </Border.Resources>\n\n    <!-- 2. Consúmelos en Background, Foreground o BorderBrush -->\n    <StackPanel>\n        <TextBlock Text="Título" Foreground="{StaticResource MarcaBrush}"/>\n        <Button Content="Acción" Background="{StaticResource MarcaBrush}" Foreground="White"/>\n    </StackPanel>\n</Border>'
             },
             {
                 "type": "warn",
-                "text": "StaticResource se resuelve en orden de lectura: el recurso debe existir en el bloque Resources antes (o en un ancestro superior como App.xaml) del control que lo usa."
+                "text": "`StaticResource` se resuelve de arriba abajo al cargar el XAML: el recurso debe existir en `Resources` antes (o en un contenedor ancestro como `App.xaml`) del control que lo usa."
             }
         ],
         "quiz": {
@@ -506,16 +546,31 @@ check("BtnAccion y TxtTitulo usan ColorPrimario",
         "theory": [
             {
                 "type": "p",
-                "text": "Un Style agrupa pares Setter (Property + Value) para un TargetType. Si heredas con BasedOn=\"{StaticResource BotonBase}\", el estilo hijo conserva padding, fuente y bordes del padre y solo sobrescribe lo diferente (por ejemplo el color rojo para un botón de eliminar)."
+                "text": "Un `Style` funciona como una clase CSS para controles WPF: agrupa varios `Setter` (`Property` + `Value`) para un `TargetType` concreto (por ejemplo `Button`) y se aplica en el control con `Style=\"{StaticResource ...}\"`."
+            },
+            {
+                "type": "p",
+                "text": "Cuando necesitas una variante (como un botón rojo de peligro que mantenga el padding y la fuente del botón normal), hereda el estilo padre con `BasedOn=\"{StaticResource BotonBase}\"` y sobrescribe solo lo que cambia."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / atributo", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Style", "Agrupa propiedades reutilizables dentro de Resources", "Style x:Key=\"BotonBase\" TargetType=\"Button\""],
+                    ["TargetType", "Indica a qué tipo de control se aplica el estilo", "TargetType=\"Button\""],
+                    ["Setter", "Define un par propiedad-valor dentro del estilo", "Setter Property=\"Padding\" Value=\"16,8\""],
+                    ["BasedOn", "Hereda todos los Setters de otro estilo", "BasedOn=\"{StaticResource BotonBase}\""],
+                    ["Style=\"{StaticResource ...}\"", "Aplica el estilo al control concreto", "Style=\"{StaticResource BotonPeligro}\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "Estilo base y variante heredada",
-                "code": '<Style x:Key="BotonBase" TargetType="Button">\n    <Setter Property="Padding" Value="14,8"/>\n    <Setter Property="Foreground" Value="White"/>\n    <Setter Property="Background" Value="#2563EB"/>\n    <Setter Property="FontWeight" Value="SemiBold"/>\n</Style>\n\n<Style x:Key="BotonPeligro" TargetType="Button" BasedOn="{StaticResource BotonBase}">\n    <Setter Property="Background" Value="#DC2626"/>\n</Style>'
+                "label": "Estilo base y variante heredada con BasedOn",
+                "code": '<!-- Estilo base con las propiedades comunes -->\n<Style x:Key="BotonBase" TargetType="Button">\n    <Setter Property="Padding" Value="14,8"/>\n    <Setter Property="Foreground" Value="White"/>\n    <Setter Property="Background" Value="#2563EB"/>\n    <Setter Property="FontWeight" Value="SemiBold"/>\n</Style>\n\n<!-- Hereda todo de BotonBase y solo cambia el fondo a rojo -->\n<Style x:Key="BotonPeligro" TargetType="Button" BasedOn="{StaticResource BotonBase}">\n    <Setter Property="Background" Value="#DC2626"/>\n</Style>\n\n<!-- Aplicación en los controles -->\n<Button Content="Guardar" Style="{StaticResource BotonBase}"/>\n<Button Content="Eliminar" Style="{StaticResource BotonPeligro}"/>'
             },
             {
                 "type": "tip",
-                "text": "Si omites x:Key en un Style, WPF lo convierte en estilo implícito y lo aplica automáticamente a TODOS los controles de ese TargetType dentro del contenedor."
+                "text": "Si omites `x:Key` en un `Style`, WPF lo convierte en estilo implícito y lo aplica automáticamente a todos los controles de ese `TargetType` dentro del contenedor."
             }
         ],
         "quiz": {
@@ -606,16 +661,31 @@ check("BtnEliminar hereda negrita/padding y tiene fondo #DC2626",
         "theory": [
             {
                 "type": "p",
-                "text": "Si enlazas una colección de objetos a un ListBox sin plantilla, WPF solo llama a .ToString(). Con ListBox.ItemTemplate y un DataTemplate describes el mini-layout que se repetirá automáticamente para cada elemento de ItemsSource."
+                "text": "Si enlazas una colección de objetos C# a un `ListBox` con `ItemsSource=\"{Binding Productos}\"` sin plantilla, WPF solo llama a `.ToString()` y pinta texto plano. Con `ListBox.ItemTemplate` y un `DataTemplate` defines el diseño visual que se repetirá automáticamente para cada elemento."
+            },
+            {
+                "type": "p",
+                "text": "Dentro del `DataTemplate`, el `DataContext` deja de ser la ventana y pasa a ser cada objeto individual de la lista: por eso enlazas directamente `{Binding Nombre}`, `{Binding Categoria}` o `{Binding Precio}`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / atributo", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["ItemsSource", "Conecta la colección de datos al ListBox", "ItemsSource=\"{Binding Productos}\""],
+                    ["ListBox.ItemTemplate", "Indica cómo dibujar cada fila de la lista", "<ListBox.ItemTemplate>...</ListBox.ItemTemplate>"],
+                    ["DataTemplate", "Define el mini-layout repetido por cada elemento", "<DataTemplate><StackPanel>...</StackPanel></DataTemplate>"],
+                    ["{Binding Propiedad}", "Lee una propiedad del elemento actual de la lista", "Text=\"{Binding Nombre}\""],
+                    ["StringFormat", "Formatea números o texto al mostrarlos", "Text=\"{Binding Precio, StringFormat={}{0:F2} EUR}\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "DataTemplate para cada producto",
-                "code": '<ListBox ItemsSource="{Binding Productos}">\n    <ListBox.ItemTemplate>\n        <DataTemplate>\n            <StackPanel Margin="4">\n                <TextBlock Text="{Binding Nombre}" FontWeight="Bold"/>\n                <TextBlock Text="{Binding Precio, StringFormat={}{0:F2} EUR}" Foreground="#64748B"/>\n            </StackPanel>\n        </DataTemplate>\n    </ListBox.ItemTemplate>\n</ListBox>'
+                "label": "DataTemplate para cada producto del ListBox",
+                "code": '<!-- ItemsSource recibe la colección completa desde el DataContext -->\n<ListBox ItemsSource="{Binding Productos}">\n    <ListBox.ItemTemplate>\n        <!-- Dentro del DataTemplate el DataContext es cada producto individual -->\n        <DataTemplate>\n            <StackPanel Margin="4">\n                <TextBlock Text="{Binding Nombre}" FontWeight="Bold"/>\n                <TextBlock Text="{Binding Categoria}" Foreground="#64748B"/>\n                <!-- {} delante evita que XAML confunda {0:F2} con otra extensión -->\n                <TextBlock Text="{Binding Precio, StringFormat={}{0:F2} EUR}"/>\n            </StackPanel>\n        </DataTemplate>\n    </ListBox.ItemTemplate>\n</ListBox>'
             },
             {
                 "type": "tip",
-                "text": "En esta lección el entorno inyecta automáticamente un DataContext real con Productos (Nombre, Categoria, Precio). Pulsa «Ejecutar» para verlos ya dibujados."
+                "text": "En esta lección el entorno inyecta automáticamente un `DataContext` real con `Productos` (`Nombre`, `Categoria`, `Precio`). Pulsa «Ejecutar» para verlos ya dibujados."
             }
         ],
         "quiz": {
@@ -726,16 +796,30 @@ if (lb?.ItemTemplate != null)
         "theory": [
             {
                 "type": "p",
-                "text": "El motor de Binding sincroniza propiedades de la UI con propiedades del DataContext. Para TextBox, Mode=TwoWay es el habitual, pero por defecto solo actualiza el origen al perder el foco (LostFocus). Si quieres actualización tecla a tecla, añade UpdateSourceTrigger=PropertyChanged."
+                "text": "El motor de Data Binding conecta propiedades de la UI con propiedades del `DataContext` sin tocar code-behind. En controles de lectura (`TextBlock`) el enlace fluye en un sentido (`OneWay`), pero en controles editables (`TextBox`, `CheckBox`) usa `Mode=TwoWay` para que lo que escribe o marca el usuario vuelva al objeto."
+            },
+            {
+                "type": "p",
+                "text": "Por defecto, `TextBox.Text` solo actualiza la propiedad origen cuando el usuario sale del campo (`LostFocus`). Añade `UpdateSourceTrigger=PropertyChanged` si quieres actualizar tecla a tecla, y usa `StringFormat` para dar formato de moneda o decimales."
+            },
+            {
+                "type": "table",
+                "headers": ["Opción de Binding", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["{Binding Prop}", "Conecta con una propiedad del DataContext", "Text=\"{Binding Nombre}\""],
+                    ["Mode=TwoWay", "Sincroniza en ambos sentidos (UI <-> datos)", "IsChecked=\"{Binding Disponible, Mode=TwoWay}\""],
+                    ["UpdateSourceTrigger", "Cuándo envía el cambio al origen (LostFocus o PropertyChanged)", "UpdateSourceTrigger=PropertyChanged"],
+                    ["StringFormat", "Da formato al valor mostrado (decimales, texto extra)", "StringFormat={}{0:F2} EUR"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Modos y formato de Binding",
-                "code": '<TextBox Text="{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>\n<TextBlock Text="{Binding Precio, StringFormat={}{0:F2} EUR}"/>\n<CheckBox Content="Activo" IsChecked="{Binding Disponible, Mode=TwoWay}"/>'
+                "label": "Modos, disparo tecla a tecla y formato de Binding",
+                "code": '<!-- TwoWay + PropertyChanged: actualiza el DataContext con cada tecla -->\n<TextBox Text="{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>\n\n<!-- {} delante de {0:F2} escapa el inicio de StringFormat en XAML -->\n<TextBlock Text="{Binding Precio, StringFormat={}{0:F2} EUR}"/>\n\n<!-- CheckBox enlaza su estado booleano mediante IsChecked -->\n<CheckBox Content="Activo" IsChecked="{Binding Disponible, Mode=TwoWay}"/>'
             },
             {
                 "type": "tip",
-                "text": "Cuando un StringFormat empieza por {0}, coloca {} delante ({}{0:F2} EUR) para que XAML no lo confunda con otra extensión de marcado."
+                "text": "Cuando un `StringFormat` empieza por `{0}`, coloca `{}` delante (`{}{0:F2} EUR`) para que XAML no lo confunda con otra extensión de marcado."
             }
         ],
         "quiz": {
@@ -820,16 +904,31 @@ check("ChkDisponible enlazado a Disponible (TwoWay) y marcado true",
         "theory": [
             {
                 "type": "p",
-                "text": "No todos los bindings necesitan un ViewModel. Con ElementName puedes enlazar un Slider a la propiedad FontSize de un TextBlock, o un CheckBox.IsChecked a la propiedad IsEnabled de un Button, sin escribir una sola línea de C#."
+                "text": "No todos los bindings necesitan un ViewModel ni un `DataContext`. Con `ElementName` puedes conectar directamente la propiedad de un control de la vista con otro control de la misma vista, usando solo XAML."
+            },
+            {
+                "type": "p",
+                "text": "El único requisito es que el control origen tenga `x:Name`. Después, desde el control destino apuntas a él con `{Binding ElementName=NombreOrigen, Path=Propiedad}`."
+            },
+            {
+                "type": "table",
+                "headers": ["Propiedad", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["x:Name", "Identifica el control origen dentro de la vista", "Slider x:Name=\"SliderTamano\""],
+                    ["ElementName", "Indica de qué control leer el valor", "ElementName=SliderTamano"],
+                    ["Path", "Propiedad concreta del control origen que se lee", "Path=Value o Path=IsChecked"],
+                    ["Slider", "Control deslizante con Minimum, Maximum y Value", "Minimum=\"12\" Maximum=\"42\" Value=\"26\""],
+                    ["IsEnabled", "Habilita o deshabilita un control (true / false)", "IsEnabled=\"{Binding ElementName=ChkAceptar, Path=IsChecked}\""],
+                ]
             },
             {
                 "type": "code",
-                "label": "Enlace directo Slider -> TextBlock",
-                "code": '<Slider x:Name="MiSlider" Minimum="12" Maximum="40" Value="24"/>\n<TextBlock Text="Texto dinámico"\n           FontSize="{Binding ElementName=MiSlider, Path=Value}"/>'
+                "label": "Enlaces directos entre controles con ElementName",
+                "code": '<!-- El Slider expone su valor actual en Value -->\n<Slider x:Name="MiSlider" Minimum="12" Maximum="40" Value="24"/>\n<TextBlock Text="Texto dinámico"\n           FontSize="{Binding ElementName=MiSlider, Path=Value}"/>\n\n<!-- Un CheckBox puede habilitar o deshabilitar un Button sin C# -->\n<CheckBox x:Name="ChkOk" Content="Acepto" IsChecked="True"/>\n<Button Content="Seguir" IsEnabled="{Binding ElementName=ChkOk, Path=IsChecked}"/>'
             },
             {
                 "type": "tip",
-                "text": "Cambia el valor inicial Value=\"28\" en el Slider y pulsa «Ejecutar» para comprobar en la vista previa cómo cambia el tamaño real de la fuente."
+                "text": "Prueba a cambiar el valor inicial `Value=\"26\"` en el `Slider` y pulsa «Ejecutar» para comprobar en la vista previa cómo cambia el tamaño real de la fuente."
             }
         ],
         "quiz": {
@@ -919,28 +1018,39 @@ if (chk != null && btn != null)
         "theory": [
             {
                 "type": "p",
-                "text": "Un binding siempre se escribe en el control destino y puede bajar varios niveles en Path (por ejemplo ElementName=TxtNombre, Path=Text.Length para contar caracteres sin escribir C#). Cuando el origen es una clase modelo en DataContext (como Socio), WPF solo puede enlazar propiedades públicas con { get; set; }: un campo público como public int Edad; provoca que el binding no lo encuentre."
+                "text": "En un binding puedes bajar varios niveles en `Path` usando puntos (por ejemplo `ElementName=TxtNombre, Path=Text.Length` para contar caracteres sin escribir C#). Cuando el origen es una clase en `DataContext`, WPF solo puede enlazar propiedades públicas con `{ get; set; }`: un campo suelto (`public int Edad;`) nunca se encuentra."
+            },
+            {
+                "type": "p",
+                "text": "Con números decimales en español debes vigilar dos cosas: añade `ConverterCulture=es-ES` (si no, WPF usa cultura inglesa y lee `40,25` como `4025`) y deja el `TextBox` decimal en `LostFocus` (sin `PropertyChanged`) para que no borre la coma mientras escribes."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / regla", "Para qué sirve", "Ejemplo"],
+                "rows": [
+                    ["Path multinivel", "Accede a propiedades anidadas separadas por punto", "ElementName=TxtNombre, Path=Text.Length"],
+                    ["ConverterCulture=es-ES", "Usa coma decimal y formato español en TextBox y TextBlock", "Text=\"{Binding Cuota, ConverterCulture=es-ES}\""],
+                    ["StringFormat con {}", "Escapa el inicio {0:...} y añade texto/símbolos", "StringFormat='{}{0:N2} € al mes'"],
+                    ["LostFocus (en decimales)", "Evita que desaparezca la coma al teclear un decimal", "No pongas UpdateSourceTrigger=PropertyChanged en Cuota"],
+                    ["Propiedad { get; set; }", "Obligatoria en el modelo; los campos públicos no enlazan", "public decimal Cuota { get; set; }"],
+                ]
             },
             {
                 "type": "code",
-                "title": "Las 3 trampas de StringFormat y los formatos más usados",
-                "code": r'''<!-- Formatos habituales: {0:N2} (34,50), {0:N0} (1.251), {0:dd/MM/yyyy}, {0:HH:mm} -->
+                "label": "Path multinivel, decimales con es-ES y StringFormat",
+                "code": r'''<!-- Texto normal: PropertyChanged actualiza en vivo y Text.Length cuenta letras -->
+<TextBox x:Name="TxtNombre" Text="{Binding Nombre, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+<TextBlock Text="{Binding ElementName=TxtNombre, Path=Text.Length}"/>
 
-<!-- Trampa 1: {} delante cuando el formato empieza por { -->
-<!-- Trampa 2: ConverterCulture=es-ES en TextBlock Y en TextBox (si no, 40,25 se guarda como 4025) -->
-<!-- Trampa 3: En cajas decimales deja UpdateSourceTrigger=LostFocus (con PropertyChanged desaparece la coma) -->
-<TextBox Text="{Binding Cuota, ConverterCulture=es-ES}"/>
-<TextBlock Text="{Binding Cuota, StringFormat='{}{0:N2} € al mes', ConverterCulture=es-ES}"/>
+<!-- Decimal: deja LostFocus (por defecto) + ConverterCulture=es-ES -->
+<TextBox Text="{Binding Cuota, Mode=TwoWay, ConverterCulture=es-ES}"/>
 
-<!-- Contador de caracteres con Path multinivel -->
-<TextBox x:Name="TxtNombre" Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}"/>
-<TextBlock Text="{Binding ElementName=TxtNombre, Path=Text.Length}"/>'''
+<!-- Salida formateada: {} delante de {0:N2} + cultura española -->
+<TextBlock Text="{Binding Cuota, StringFormat='{}{0:N2} € al mes', ConverterCulture=es-ES}"/>'''
             },
             {
-                "type": "callout",
-                "variant": "warn",
-                "title": "Regla de oro: decimales en LostFocus y cultura es-ES",
-                "text": "En TextBox de texto normal usa UpdateSourceTrigger=PropertyChanged para vista previa en vivo. En TextBox de números decimales (Cuota, Precio) déjalo en LostFocus (el valor por defecto) y añade siempre ConverterCulture=es-ES para que la coma decimal española funcione."
+                "type": "warn",
+                "text": "Regla de oro: en `TextBox` de texto usa `UpdateSourceTrigger=PropertyChanged`, pero en `TextBox` de números decimales déjalo en `LostFocus` y añade siempre `ConverterCulture=es-ES`."
             }
         ],
         "quiz": {
@@ -1027,22 +1137,37 @@ check("LblCuota usa StringFormat con N2, € y ConverterCulture=es-ES",
         "theory": [
             {
                 "type": "p",
-                "text": "En un ListBox con ItemsSource nunca mezcles Items.Add(...) (lanza InvalidOperationException). Si solo quieres mostrar una propiedad sin plantilla usa DisplayMemberPath=\"Nombre\" (sin él, WPF llama a ToString() y muestra el nombre de la clase; además DisplayMemberPath e ItemTemplate son incompatibles entre sí)."
+                "text": "En una pantalla maestro-detalle tienes una lista (`ListBox`) a un lado y una ficha editable al otro. Si solo quieres mostrar una propiedad en cada fila sin crear un `DataTemplate`, añade `DisplayMemberPath=\"Nombre\"` (es incompatible con `ItemTemplate`, y nunca mezcles `ItemsSource` con `Items.Add(...)` porque lanza `InvalidOperationException`)."
+            },
+            {
+                "type": "p",
+                "text": "Para enlazar la ficha sin escribir C#, asigna `DataContext=\"{Binding ElementName=LstJuegos, Path=SelectedItem}\"` al contenedor de la ficha: así sus controles enlazan directo al elemento elegido. En un `ComboBox` dentro de esa ficha, `ItemsSource` sube al `DataContext` de la raíz para leer la lista fija de opciones, mientras `SelectedItem` enlaza a la propiedad del objeto."
+            },
+            {
+                "type": "table",
+                "headers": ["Propiedad / patrón", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["DisplayMemberPath", "Muestra una sola propiedad de cada ítem del ListBox", "DisplayMemberPath=\"Nombre\""],
+                    ["DataContext en ficha", "Convierte el SelectedItem de la lista en contexto de la ficha", "DataContext=\"{Binding ElementName=LstJuegos, Path=SelectedItem}\""],
+                    ["ComboBox.ItemsSource", "Carga la lista de opciones fijas desde la raíz", "ItemsSource=\"{Binding ElementName=Raiz, Path=DataContext.Categorias}\""],
+                    ["ComboBox.SelectedItem", "Enlaza la opción elegida con la propiedad del objeto", "SelectedItem=\"{Binding Categoria}\""],
+                ]
             },
             {
                 "type": "code",
-                "title": "Ficha maestro-detalle enlazada a SelectedItem + ComboBox",
+                "label": "Maestro-detalle con SelectedItem y ComboBox enlazado",
                 "code": r'''<Grid x:Name="RaizLudoteca">
+  <!-- Lista maestra: solo muestra la propiedad Nombre -->
   <ListBox x:Name="LstJuegos"
            ItemsSource="{Binding Juegos}"
            DisplayMemberPath="Nombre"/>
 
-  <!-- La ficha hereda como DataContext el objeto elegido (SelectedItem) -->
+  <!-- Ficha detalle: su DataContext es el objeto seleccionado en LstJuegos -->
   <Border x:Name="PanelFicha"
           DataContext="{Binding ElementName=LstJuegos, Path=SelectedItem}">
     <StackPanel>
       <TextBox Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}"/>
-      <!-- ItemsSource = opciones fijas; SelectedItem = propiedad del objeto (TwoWay por defecto) -->
+      <!-- ItemsSource sube a la raíz; SelectedItem apunta a la propiedad del juego -->
       <ComboBox ItemsSource="{Binding ElementName=RaizLudoteca, Path=DataContext.Categorias}"
                 SelectedItem="{Binding Categoria}"/>
     </StackPanel>
@@ -1050,10 +1175,8 @@ check("LblCuota usa StringFormat con N2, € y ConverterCulture=es-ES",
 </Grid>'''
             },
             {
-                "type": "callout",
-                "variant": "warn",
-                "title": "Trampas de examen: SelectedItem, as y ComboBox",
-                "text": "Sin selección, SelectedIndex vale -1 (RemoveAt(-1) lanza ArgumentOutOfRangeException) y SelectedItem vale null (en C# conviértelo con Juego? j = lst.SelectedItem as Juego;). En un ComboBox, el valor de la propiedad debe coincidir exactamente con una opción (mayúsculas incluidas) y evita conversores con cast directo (int)value porque sin selección reciben cadena vacía."
+                "type": "warn",
+                "text": "Sin selección, `SelectedIndex` vale `-1` y `SelectedItem` vale `null` (en C# usa `lst.SelectedItem as Juego`). En un `ComboBox`, el valor de la propiedad debe coincidir exactamente con una de sus opciones (mayúsculas incluidas)."
             }
         ],
         "quiz": {
@@ -1167,20 +1290,36 @@ check("CmbCategoria enlaza ItemsSource a Categorias y SelectedItem a Categoria",
         "theory": [
             {
                 "type": "p",
-                "text": "ItemsControl es el control de lista más ligero: tiene ItemsSource e ItemTemplate, pero NO tiene selección (SelectedItem da error CS1061) ni barra de desplazamiento propia. Por eso es perfecto para pintar estanterías de tarjetas sin el recuadro azul de selección de un ListBox."
+                "text": "`ItemsControl` es el control de lista más ligero de WPF: tiene `ItemsSource` e `ItemTemplate`, pero no añade selección (`SelectedItem` no existe) ni barra de desplazamiento propia. Es perfecto para pintar estanterías de tarjetas sin el recuadro azul de selección de un `ListBox`."
+            },
+            {
+                "type": "p",
+                "text": "Como por defecto apila las tarjetas en vertical y no hace scroll, envuélvelo en un `ScrollViewer` con `VerticalScrollBarVisibility=\"Auto\"` y cambia su panel interno por un `WrapPanel` usando `ItemsControl.ItemsPanel` + `ItemsPanelTemplate`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / atributo", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["ScrollViewer", "Añade desplazamiento vertical cuando las tarjetas no caben", "VerticalScrollBarVisibility=\"Auto\""],
+                    ["ItemsControl", "Repite una plantilla por cada dato sin recuadro de selección", "ItemsControl ItemsSource=\"{Binding Juegos}\""],
+                    ["ItemsControl.ItemsPanel", "Sustituye el StackPanel vertical interno por otro panel", "<ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>"],
+                    ["ItemsControl.ItemTemplate", "Define el diseño visual (DataTemplate) de cada tarjeta", "<DataTemplate><Border>...</Border></DataTemplate>"],
+                ]
             },
             {
                 "type": "code",
-                "title": "Estantería con ScrollViewer + ItemsControl + WrapPanel",
-                "code": r'''<ScrollViewer VerticalScrollBarVisibility="Auto">
+                "label": "Estantería con ScrollViewer, ItemsControl y WrapPanel",
+                "code": r'''<!-- Solo barra vertical Auto: nunca pongas HorizontalScrollBarVisibility="Auto" -->
+<ScrollViewer VerticalScrollBarVisibility="Auto">
   <ItemsControl x:Name="IcJuegos" ItemsSource="{Binding Juegos}">
-    <!-- Cambiar el StackPanel interno por un WrapPanel -->
+    <!-- Cambia el panel interno para que las tarjetas salten de línea -->
     <ItemsControl.ItemsPanel>
       <ItemsPanelTemplate>
         <WrapPanel/>
       </ItemsPanelTemplate>
     </ItemsControl.ItemsPanel>
 
+    <!-- Diseño de cada tarjeta individual -->
     <ItemsControl.ItemTemplate>
       <DataTemplate>
         <Border Width="180" Margin="6" Padding="12" CornerRadius="8" Background="White">
@@ -1196,10 +1335,8 @@ check("CmbCategoria enlaza ItemsSource a Categorias y SelectedItem a Categoria",
 </ScrollViewer>'''
             },
             {
-                "type": "callout",
-                "variant": "tip",
-                "title": "Por qué NO tocar HorizontalScrollBarVisibility y cómo funciona sender.DataContext",
-                "text": "Si activas HorizontalScrollBarVisibility=\"Auto\", el WrapPanel cree que tiene ancho infinito y coloca todas las tarjetas en una sola fila sin saltar de línea. Además, si pones un botón dentro del DataTemplate, un único handler en C# sabe qué tarjeta se pulsó leyendo ((Button)sender).DataContext."
+                "type": "warn",
+                "text": "No actives `HorizontalScrollBarVisibility=\"Auto\"` en el `ScrollViewer`: el `WrapPanel` creería tener ancho infinito y pondría todas las tarjetas en una sola fila. Si añades un `Button` dentro del `DataTemplate`, en C# sabrás qué tarjeta se pulsó con `((Button)sender).DataContext`."
             }
         ],
         "quiz": {
@@ -1295,16 +1432,31 @@ check("Define ItemTemplate (DataTemplate) para pintar las tarjetas",
         "theory": [
             {
                 "type": "p",
-                "text": "Un ViewModel bien diseñado nunca debería guardar objetos Visibility o SolidColorBrush de la UI. Para convertir datos puros (como stock entero) a elementos visuales se implementa System.Windows.Data.IValueConverter."
+                "text": "Un ViewModel bien diseñado guarda datos puros (`int stock`, `bool activo`), nunca tipos visuales de WPF como `Visibility` o `Brush`. Para traducir esos datos al vuelo dentro de un binding se implementa la interfaz `IValueConverter` (de `System.Windows.Data`)."
+            },
+            {
+                "type": "p",
+                "text": "`Convert` transforma el dato que viene del ViewModel al valor que espera la UI; `ConvertBack` hace el camino inverso en enlaces `TwoWay` (si el enlace es solo lectura, basta con lanzar `NotSupportedException`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Miembro / valor", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["IValueConverter", "Interfaz de WPF para traducir valores en un Binding", "class StockConverter : IValueConverter"],
+                    ["Convert(...)", "Convierte del ViewModel a la vista (int/bool -> Visibility/string)", "value is int n && n > 0"],
+                    ["ConvertBack(...)", "Convierte de la vista al ViewModel (solo en TwoWay)", "throw new NotSupportedException()"],
+                    ["Visibility.Visible", "Muestra el control normalmente", "return Visibility.Visible"],
+                    ["Visibility.Collapsed", "Oculta el control y libera su espacio en el layout", "return Visibility.Collapsed"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Estructura de un IValueConverter",
-                "code": 'using System.Globalization;\nusing System.Windows;\nusing System.Windows.Data;\n\npublic class BoolAVisibilidadConverter : IValueConverter\n{\n    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)\n        => value is true ? Visibility.Visible : Visibility.Collapsed;\n\n    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)\n        => value is Visibility.Visible;\n}'
+                "label": "Estructura de un IValueConverter con pattern matching",
+                "code": 'using System.Globalization;\nusing System.Windows;\nusing System.Windows.Data;\n\npublic class BoolAVisibilidadConverter : IValueConverter\n{\n    // Se ejecuta cuando el dato pasa del ViewModel al control WPF\n    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)\n        => value is true ? Visibility.Visible : Visibility.Collapsed;\n\n    // Solo necesario en TwoWay; en OneWay suele lanzar NotSupportedException\n    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)\n        => value is Visibility.Visible;\n}'
             },
             {
                 "type": "tip",
-                "text": "Usa Visibility.Collapsed (no ocupa espacio en el layout) en lugar de Visibility.Hidden (deja el hueco vacío)."
+                "text": "Usa `Visibility.Collapsed` (no ocupa espacio en el layout) en lugar de `Visibility.Hidden` (oculta el control pero deja el hueco vacío)."
             }
         ],
         "quiz": {
@@ -1461,28 +1613,47 @@ check("Funciona conectado a un TextBlock real con Binding", tb.Text == "Últimas
         "theory": [
             {
                 "type": "p",
-                "text": "Un IValueConverter no solo devuelve texto: puede devolver cualquier tipo que espere la propiedad destino, como un Brush (Brushes.SeaGreen, Brushes.SteelBlue, Brushes.Firebrick) para Foreground. Para usarlo en XAML hacen falta 3 pasos: 1) declarar xmlns:converters=\"clr-namespace:...\", 2) instanciarlo en <Window.Resources> con x:Key y 3) referenciarlo con Converter={StaticResource ...}."
+                "text": "Un `IValueConverter` también puede devolver un `Brush` (`Brushes.SeaGreen`, `Brushes.SteelBlue`, `Brushes.Firebrick` de `System.Windows.Media`) para colorear `Foreground` o `Background`. Para usarlo desde XAML se requieren 3 pasos: declarar el namespace (`xmlns:conv=\"clr-namespace:...\"`), instanciarlo en `Resources` con `x:Key` y aplicarlo con `Converter={StaticResource ...}`."
+            },
+            {
+                "type": "p",
+                "text": "Cuando un binding falla en WPF no suele lanzar excepción: simplemente deja el control vacío o congelado. Ejecuta siempre con `F5` (no `Ctrl+F5`) y abre la ventana **Salida** para localizar `Error 40`, `Error 4` o detectar fallos silenciosos como un campo sin `{ get; set; }` o un `OnPropertyChanged` olvidado."
+            },
+            {
+                "type": "table",
+                "headers": ["Síntoma / error en Salida", "Causa habitual", "Solución"],
+                "rows": [
+                    ["Error 40 (property not found)", "Errata en Path, campo sin { get; set; } o propiedad private", "Declara propiedad pública { get; set; } con el nombre exacto"],
+                    ["Error 4 (Cannot find source)", "ElementName mal escrito o falta x:Name en el control origen", "Verifica x:Name y ElementName"],
+                    ["Todo sale vacío (sin error)", "Falta asignar DataContext en la ventana", "Asigna DataContext = objeto en el constructor"],
+                    ["Sale al inicio pero no cambia", "Falta OnPropertyChanged en el set o en propiedad calculada", "Llama a OnPropertyChanged(nameof(Prop)) y a la calculada"],
+                    ["Brushes.* (IValueConverter)", "Devuelve un pincel WPF desde un dato numérico o bool", "return Brushes.SeaGreen / SteelBlue / Firebrick"],
+                ]
             },
             {
                 "type": "code",
-                "title": "Cómo depurar bindings en Visual Studio (Ver > Salida con F5)",
-                "code": r'''// 1) System.Windows.Data Error: 40 -> 'NombreCompelto' property not found on 'object' ''Socio'
-//    Causas: errata en Path, mayúsculas distintas, es un CAMPO (sin { get; set; }) o es private.
-//
-// 2) System.Windows.Data Error: 4  -> Cannot find source... 'ElementName=X'
-//    Causas: x:Name mal escrito o el control origen no tiene x:Name.
-//
-// 3) Fallos que NO dejan mensaje en Salida:
-//    - Todo sale vacío       -> Falta asignar DataContext = socio en el constructor.
-//    - No se actualiza solo  -> Falta OnPropertyChanged en el set o aviso por propiedad calculada.
-//    - Solo cambia al salir  -> Falta UpdateSourceTrigger=PropertyChanged en el TextBox.
-//    - Decimales con punto   -> Falta ConverterCulture=es-ES.'''
+                "label": "Propiedad pública con notificación y conversor de color",
+                "code": r'''// Propiedad pública (un campo public int Edad; provoca Error 40)
+private int _edad;
+public int Edad
+{
+    get => _edad;
+    set { if (_edad == value) return; _edad = value; OnPropertyChanged(nameof(Edad)); }
+}
+
+// Al cambiar Nombre o Apellidos, notifica también la propiedad calculada NombreCompleto
+public string NombreCompleto => $"{Nombre} {Apellidos}".Trim();
+
+// Conversor que devuelve un Brush (System.Windows.Media) según un número
+public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+{
+    int n = value is int x ? x : System.Convert.ToInt32(value, culture);
+    return n < 18 ? Brushes.SeaGreen : Brushes.SteelBlue;
+}'''
             },
             {
-                "type": "callout",
-                "variant": "tip",
-                "title": "Orden sistemático de depuración",
-                "text": "Ejecuta siempre con F5 (no Ctrl+F5) para ver la ventana Salida. Pregúntate en orden: ¿sale vacío todo (DataContext) o solo un dato? → ¿hay Error 40 o Error 4 en Salida? → ¿sale al arrancar pero no cambia (INotifyPropertyChanged)? Arregla un fallo cada vez."
+                "type": "tip",
+                "text": "Depura siempre en orden: ¿sale vacío todo (`DataContext`) o solo un campo? → busca `Error 40` o `Error 4` en Salida → comprueba si falta `OnPropertyChanged` (también para propiedades calculadas). Arregla un fallo cada vez."
             }
         ],
         "quiz": {
@@ -1667,16 +1838,31 @@ check("EdadAColorConverter devuelve SeaGreen (<18), SteelBlue (18..64) y Firebri
         "theory": [
             {
                 "type": "p",
-                "text": "Si cambias una propiedad normal en C#, la vista WPF NO se entera. El ViewModel debe implementar INotifyPropertyChanged y lanzar el evento PropertyChanged en el setter. Gracias a [CallerMemberName], el compilador rellena el nombre de la propiedad automáticamente."
+                "text": "Si cambias una propiedad normal en C#, la vista WPF no se entera. Para que los controles enlazados se refresquen solos, el ViewModel debe implementar `INotifyPropertyChanged` (`System.ComponentModel`) y disparar el evento `PropertyChanged` dentro del `set`."
+            },
+            {
+                "type": "p",
+                "text": "Con el atributo `[CallerMemberName]` el compilador rellena automáticamente el nombre de la propiedad actual. Antes de avisar, comprueba `if (_campo == value) return;` para evitar notificaciones redundantes, y si hay propiedades calculadas (como `Total`), notifícalas también con `OnPropertyChanged(nameof(Total))`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["INotifyPropertyChanged", "Interfaz que escucha WPF para refrescar bindings", "class MiVM : INotifyPropertyChanged"],
+                    ["PropertyChanged", "Evento que anuncia qué propiedad acaba de cambiar", "PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name))"],
+                    ["[CallerMemberName]", "Rellena el nombre de la propiedad que llama a OnPropertyChanged()", "OnPropertyChanged();"],
+                    ["if (_campo == value) return;", "Evita redibujar la UI si se asigna el mismo valor", "if (_precio == value) return;"],
+                    ["OnPropertyChanged(nameof(Total))", "Avisa a la UI de que una propiedad calculada cambió", "OnPropertyChanged(nameof(Total));"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Clase base ViewModelBase con [CallerMemberName]",
-                "code": 'using System.ComponentModel;\nusing System.Runtime.CompilerServices;\n\npublic abstract class ViewModelBase : INotifyPropertyChanged\n{\n    public event PropertyChangedEventHandler PropertyChanged;\n    protected void OnPropertyChanged([CallerMemberName] string name = null)\n        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));\n}'
+                "label": "Setter con guarda, [CallerMemberName] y propiedad calculada",
+                "code": 'using System.ComponentModel;\nusing System.Runtime.CompilerServices;\n\npublic class LineaViewModel : INotifyPropertyChanged\n{\n    public event PropertyChangedEventHandler PropertyChanged;\n    private decimal _precio;\n    private int _cantidad;\n\n    public decimal Precio\n    {\n        get => _precio;\n        set\n        {\n            if (_precio == value) return;        // Evita avisos innecesarios\n            _precio = value;\n            OnPropertyChanged();                 // Rellena "Precio" automáticamente\n            OnPropertyChanged(nameof(Total));    // Refresca la propiedad calculada\n        }\n    }\n\n    public decimal Total => Math.Round(_precio * _cantidad, 2);\n\n    protected void OnPropertyChanged([CallerMemberName] string name = null)\n        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));\n}'
             },
             {
                 "type": "tip",
-                "text": "Cuando Precio o Cantidad cambian, llama también a OnPropertyChanged(nameof(Total)) para que el TextBlock del total se actualice al instante."
+                "text": "Usa `nameof(Total)` en lugar de `\"Total\"`: si renombras la propiedad más adelante, el compilador te avisará al instante."
             }
         ],
         "quiz": {
@@ -1849,16 +2035,31 @@ check("Cambiar Cantidad actualiza automáticamente un TextBlock enlazado a Total
         "theory": [
             {
                 "type": "p",
-                "text": "Si enlazas una List<T> normal a un ListBox y llamas a .Add(), la pantalla no se actualiza. ObservableCollection<T> (de System.Collections.ObjectModel) implementa INotifyCollectionChanged y avisa al control WPF cada vez que insertas, borras o limpias ítems."
+                "text": "Si enlazas una `List<T>` normal a un `ListBox` o `DataGrid` y llamas a `.Add()` o `.Remove()`, la pantalla no se entera. `ObservableCollection<T>` (de `System.Collections.ObjectModel`) implementa `INotifyCollectionChanged` y avisa automáticamente al control WPF cada vez que añades, eliminas o vacías elementos."
+            },
+            {
+                "type": "p",
+                "text": "Si tu ViewModel tiene además una propiedad calculada sobre la colección (como `Pendientes`), recuerda notificar `PropertyChanged` para esa propiedad después de modificar la lista."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["ObservableCollection<T>", "Lista reactiva que notifica altas y bajas a la UI", "public ObservableCollection<TareaItem> Tareas { get; } = new();"],
+                    [".Add(item) / .Remove(item)", "Añade o quita un elemento y refresca ListBox/DataGrid", "Tareas.Add(new TareaItem(titulo.Trim(), false))"],
+                    ["string.IsNullOrWhiteSpace", "Comprueba si un texto está vacío o solo tiene espacios", "if (string.IsNullOrWhiteSpace(titulo)) return false;"],
+                    [".Where(...).ToList()", "Crea una copia segura antes de borrar varios ítems en bucle", "var borrar = Tareas.Where(t => t.Hecha).ToList();"],
+                    ["Notify(nameof(Pendientes))", "Avisa a la UI de que un contador calculado cambió", "Notify(nameof(Pendientes));"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Colección observable en un ViewModel",
-                "code": 'using System.Collections.ObjectModel;\n\npublic ObservableCollection<string> Tareas { get; } = new();\nTareas.Add("Diseñar XAML");  // El ListBox añade la fila solo'
+                "label": "Colección observable con alta validada y borrado seguro",
+                "code": 'using System.Collections.ObjectModel;\n\npublic ObservableCollection<TareaItem> Tareas { get; } = new();\npublic int Pendientes => Tareas.Count(t => !t.Hecha);\n\n// El ListBox añade la fila solo; además avisamos por la propiedad calculada\nTareas.Add(new TareaItem("Diseñar XAML", false));\nNotify(nameof(Pendientes));\n\n// Para borrar varios elementos, copia primero con .ToList() para no romper el foreach\nvar hechas = Tareas.Where(t => t.Hecha).ToList();\nforeach (var item in hechas) Tareas.Remove(item);'
             },
             {
                 "type": "tip",
-                "text": "Nunca reemplaces la instancia de Tareas si puedes usar .Clear() y .Add() — o notifica PropertyChanged si la sustituyes."
+                "text": "No reemplaces la instancia de `Tareas` (`Tareas = new ...`) si puedes usar `.Clear()` y `.Add()` — o notifica `PropertyChanged` si alguna vez la sustituyes."
             }
         ],
         "quiz": {
@@ -2020,16 +2221,31 @@ check("EliminarCompletadas borra exactamente las 2 hechas", borradas == 2 && vm.
         "theory": [
             {
                 "type": "p",
-                "text": "En MVVM un Button se enlaza con Command=\"{Binding GuardarCommand}\". Cuando el botón consulta ICommand.CanExecute(param), WPF deshabilita automáticamente el botón (IsEnabled = false) si devuelve false. Al llamar a RaiseCanExecuteChanged(), el botón se re-evalúa al instante."
+                "text": "En MVVM un `Button` no usa el evento `Click` en code-behind, sino `Command=\"{Binding GuardarCommand}\"`. Cada comando implementa `ICommand` (`System.Windows.Input`), que junta la acción a ejecutar (`Execute`) y la regla que decide si el botón puede pulsarse (`CanExecute`)."
+            },
+            {
+                "type": "p",
+                "text": "Cuando `CanExecute` devuelve `false`, WPF deshabilita el botón automáticamente (`IsEnabled = false`). Para reutilizar este patrón en cualquier botón se crea una clase `RelayCommand` que guarda un delegado `Action<object>` (obligatorio) y un `Predicate<object>` opcional."
+            },
+            {
+                "type": "table",
+                "headers": ["Miembro", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Action<object> execute", "Acción que se ejecuta al pulsar el botón (no puede ser null)", "execute ?? throw new ArgumentNullException(nameof(execute))"],
+                    ["Predicate<object> canExecute", "Condición opcional que devuelve true o false", "_canExecute == null || _canExecute(parameter)"],
+                    ["CanExecute(object parameter)", "Indica a WPF si el botón está habilitado", "return _canExecute == null || _canExecute(parameter);"],
+                    ["Execute(object parameter)", "Ejecuta la acción solo si CanExecute(parameter) es true", "if (CanExecute(parameter)) _execute(parameter);"],
+                    ["RaiseCanExecuteChanged()", "Dispara CanExecuteChanged para re-evaluar el botón", "CanExecuteChanged?.Invoke(this, EventArgs.Empty);"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Interfaz System.Windows.Input.ICommand",
-                "code": 'public interface ICommand\n{\n    event EventHandler CanExecuteChanged;\n    bool CanExecute(object parameter);\n    void Execute(object parameter);\n}'
+                "label": "Interfaz ICommand y patrón RelayCommand",
+                "code": 'using System.Windows.Input;\n\n// Contrato estándar de WPF para comandos de botón/menú\npublic interface ICommand\n{\n    event EventHandler CanExecuteChanged; // Avisa al Button de que re-evalúe CanExecute\n    bool CanExecute(object parameter);    // false -> Button.IsEnabled = false automáticamente\n    void Execute(object parameter);       // Lógica a ejecutar al pulsar\n}\n\n// Uso típico en un ViewModel\nvar cmd = new RelayCommand(_ => Guardar(), _ => FormularioValido);\ncmd.RaiseCanExecuteChanged(); // Llamar cuando cambie FormularioValido'
             },
             {
                 "type": "tip",
-                "text": "En proyectos grandes puedes usar CommunityToolkit.Mvvm ([RelayCommand]), que genera exactamente esta clase automáticamente por ti."
+                "text": "En proyectos grandes puedes usar `CommunityToolkit.Mvvm` (`[RelayCommand]`), que genera exactamente esta clase automáticamente por ti."
             }
         ],
         "quiz": {
@@ -2185,16 +2401,32 @@ check("RaiseCanExecuteChanged habilita el Button real y permite Execute",
         "theory": [
             {
                 "type": "p",
-                "text": "DataGrid es el control estrella de aplicaciones de gestión. Desactiva AutoGenerateColumns=\"False\" y define tus columnas explícitas (DataGridTextColumn, DataGridCheckBoxColumn) para tener cabeceras en español, anchos proporcionales (*) y formato de moneda."
+                "text": "`DataGrid` es el control de tabla más usado en aplicaciones de gestión WPF. Por defecto genera una columna por cada propiedad pública del objeto, pero en vistas reales conviene poner `AutoGenerateColumns=\"False\"` para elegir exactamente qué columnas mostrar, su título, su ancho y su formato."
+            },
+            {
+                "type": "p",
+                "text": "Dentro de `<DataGrid.Columns>` declaras `DataGridTextColumn` para texto o números formateados y `DataGridCheckBoxColumn` para valores booleanos. Si la tabla es solo de lectura, añade `IsReadOnly=\"True\"`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / atributo", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["ItemsSource", "Conecta la colección de filas al DataGrid", "ItemsSource=\"{Binding Libros}\""],
+                    ["AutoGenerateColumns=\"False\"", "Desactiva columnas automáticas para definirlas tú", "AutoGenerateColumns=\"False\""],
+                    ["IsReadOnly=\"True\"", "Impide editar celdas directamente en la tabla", "IsReadOnly=\"True\""],
+                    ["DataGridTextColumn", "Columna de texto o número (acepta StringFormat)", "Header=\"Precio\" Binding=\"{Binding Precio, StringFormat={}{0:F2} EUR}\""],
+                    ["DataGridCheckBoxColumn", "Columna con casilla para propiedades bool", "Header=\"Disponible\" Binding=\"{Binding Disponible}\""],
+                    ["Width=\"*\" / \"90\"", "Ancho proporcional o fijo en píxeles", "Width=\"*\" en Título"],
+                ]
             },
             {
                 "type": "code",
                 "label": "DataGrid con columnas explícitas",
-                "code": '<DataGrid ItemsSource="{Binding Libros}" AutoGenerateColumns="False" IsReadOnly="True">\n    <DataGrid.Columns>\n        <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="*"/>\n        <DataGridTextColumn Header="Precio" Binding="{Binding Precio, StringFormat={}{0:F2} EUR}" Width="95"/>\n        <DataGridCheckBoxColumn Header="Disp." Binding="{Binding Disponible}" Width="60"/>\n    </DataGrid.Columns>\n</DataGrid>'
+                "code": '<!-- AutoGenerateColumns="False" evita columnas técnicas duplicadas -->\n<DataGrid ItemsSource="{Binding Libros}" AutoGenerateColumns="False" IsReadOnly="True">\n    <DataGrid.Columns>\n        <!-- Width="*" absorbe el ancho sobrante; el resto usa anchos fijos -->\n        <DataGridTextColumn Header="Título" Binding="{Binding Titulo}" Width="*"/>\n        <DataGridTextColumn Header="Precio" Binding="{Binding Precio, StringFormat={}{0:F2} EUR}" Width="95"/>\n        <!-- Casilla automática para propiedades booleanas -->\n        <DataGridCheckBoxColumn Header="Disp." Binding="{Binding Disponible}" Width="60"/>\n    </DataGrid.Columns>\n</DataGrid>'
             },
             {
                 "type": "tip",
-                "text": "Pulsa «Ejecutar» para ver tu DataGrid WPF renderizado con filas reales del catálogo."
+                "text": "Pulsa «Ejecutar» para ver tu `DataGrid` WPF renderizado con filas reales del catálogo y comprobar cabeceras, anchos y formato."
             }
         ],
         "quiz": {
@@ -2295,16 +2527,31 @@ if (dg != null)
         "theory": [
             {
                 "type": "p",
-                "text": "Este es el patrón real de una aplicación WPF profesional: la vista XAML solo se enlaza al ViewModel (Libros, NuevoTitulo, NuevoAutor, CargarCommand, AgregarCommand). El ViewModel valida con CanExecute, ejecuta SQL parametrizado contra biblioteca.db y refresca su ObservableCollection sin ninguna referencia a botones ni ventanas."
+                "text": "En este proyecto final unes todo el curso en un ViewModel real: la vista XAML solo se enlaza a `Libros` (`ObservableCollection`), `NuevoTitulo`, `NuevoAutor`, `CargarCommand` y `AgregarCommand`, mientras `BibliotecaViewModel` lee y guarda en SQLite (`biblioteca.db`) sin ninguna referencia a botones ni ventanas."
+            },
+            {
+                "type": "p",
+                "text": "Cada vez que cambian `NuevoTitulo` o `NuevoAutor`, su setter llama a `OnPropertyChanged()` y a `_agregarCmd.RaiseCanExecuteChanged()` para que el botón **Agregar** se habilite automáticamente cuando ambos campos tienen texto válido."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza", "Responsabilidad en BibliotecaViewModel", "Ejemplo"],
+                "rows": [
+                    ["SqliteConnection", "Abre la conexión a biblioteca.db dentro de using", "using var conn = new SqliteConnection(_connStr); conn.Open();"],
+                    ["ExecuteReader()", "Recorre las filas devueltas por SELECT ... ORDER BY id ASC", "while (r.Read()) Libros.Add(new LibroItem(...));"],
+                    ["Parameters.AddWithValue", "Inserta valores de forma segura sin concatenar SQL", "cmd.Parameters.AddWithValue(\"@t\", t);"],
+                    ["last_insert_rowid()", "Devuelve el ID recién generado al ejecutar ExecuteScalar()", "var id = Convert.ToInt64(cmd.ExecuteScalar());"],
+                    ["RaiseCanExecuteChanged()", "Re-evalúa PuedeAgregar() al cambiar NuevoTitulo o NuevoAutor", "_agregarCmd.RaiseCanExecuteChanged();"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Flujo MVVM -> SQLite",
-                "code": 'Vista XAML  --(Binding)-->  BibliotecaViewModel  --(ADO.NET)-->  biblioteca.db\n   Button   --(Command)-->     AgregarCommand     --(INSERT)--->   tabla libros'
+                "label": "Flujo MVVM -> SQLite e inserción parametrizada",
+                "code": '// Arquitectura completa sin code-behind:\n// Vista XAML --(Binding)--> BibliotecaViewModel --(ADO.NET)--> biblioteca.db\n//    Button  --(Command)-->    AgregarCommand   --(INSERT)---> tabla libros\n\n// Insertar con parámetros y recuperar el ID autogenerado en una sola consulta\ncmd.CommandText = "INSERT INTO libros (titulo, autor, disponible) VALUES (@t, @a, 1); SELECT last_insert_rowid();";\ncmd.Parameters.AddWithValue("@t", t);\ncmd.Parameters.AddWithValue("@a", a);\nvar id = Convert.ToInt64(cmd.ExecuteScalar());'
             },
             {
                 "type": "tip",
-                "text": "Pulsa «Ejecutar» y mira tanto la pestaña «Vista previa» (tu ViewModel pintado en un DataGrid WPF real) como «Archivos y API» (tabla libros de biblioteca.db actualizada)."
+                "text": "Pulsa «Ejecutar» y revisa tanto la pestaña «Vista previa» (tu ViewModel pintado en un `DataGrid` WPF real) como «Archivos y API» (la tabla `libros` de `biblioteca.db` actualizada)."
             }
         ],
         "quiz": {

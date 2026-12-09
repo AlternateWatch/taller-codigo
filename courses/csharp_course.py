@@ -121,26 +121,33 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "En acceso a datos casi todo gira en torno a modelos (DTOs o entidades) que representan una fila de una tabla, una línea CSV o un objeto JSON. Desde C# 9, record define propiedades inmutables, constructor, comparación por valor y ToString() en una sola línea."
+                "text": "En acceso a datos casi todo gira en torno a modelos que representan una fila de una tabla, una línea CSV o un objeto JSON. Un `record` de C# define en una sola línea un tipo compacto con constructor, propiedades de solo lectura y comparación por valor."
+            },
+            {
+                "type": "p",
+                "text": "Como un `record` es inmutable (no cambias sus propiedades directamente), para modificar un dato creas una copia con `with`. Para precios e importes usa siempre `decimal` con sufijo `m`, redondea con `Math.Round(valor, 2)` y construye textos con interpolación `$\"...\"`."
             },
             {
                 "type": "table",
-                "headers": ["Tipo C#", "Uso en acceso a datos", "Ejemplo", "Nota clave"],
+                "headers": ["Tipo / sintaxis", "Para qué sirve", "Ejemplo"],
                 "rows": [
-                    ["int / long", "Claves primarias y contadores", "42", "INTEGER en SQLite"],
-                    ["decimal", "Precios, importes, saldos", "19.95m", "Usa siempre sufijo m para dinero"],
-                    ["string", "Textos, rutas, SQL", "\"Elena\"", "Comillas dobles obligatorias"],
-                    ["bool", "Indicadores activo/disponible", "true / false", "0/1 en SQLite"],
+                    ["int / long", "Claves primarias y contadores enteros", "int stock = 42;"],
+                    ["decimal", "Precios, importes y saldos exactos (sufijo m)", "decimal precio = 19.95m;"],
+                    ["string", "Textos, rutas y consultas SQL (comillas dobles)", "string nombre = \"Elena\";"],
+                    ["bool", "Indicadores verdadero/falso (0/1 en SQLite)", "bool activo = true;"],
+                    ["p with { ... }", "Clona un record cambiando solo las propiedades indicadas", "c1 with { Activo = false }"],
+                    ["Math.Round(x, 2)", "Redondea un decimal a 2 cifras decimales", "Math.Round(19.99m * 1.21m, 2)"],
+                    ["$\"... {var}\"", "Inserta variables o propiedades dentro de un texto", "$\"#{p.Id} {p.Nombre}\""],
                 ]
             },
             {
                 "type": "code",
-                "label": "Definir un record y copiarlo con with",
-                "code": 'public record Cliente(int Id, string Nombre, bool Activo);\n\nvar c1 = new Cliente(1, "Elena", true);\n// Copia inmutable cambiando solo una propiedad\nvar c2 = c1 with { Activo = false };\nConsole.WriteLine($"{c1.Nombre}: activo={c1.Activo}");'
+                "label": "Definir un record, copiar con with y formatear",
+                "code": '// Un record crea constructor y propiedades en una línea\npublic record Cliente(int Id, string Nombre, decimal Saldo, bool Activo);\n\nvar c1 = new Cliente(1, "Elena", 100.00m, true);\n// Copia inmutable: c1 no cambia, c2 tiene Activo = false y nuevo saldo\nvar c2 = c1 with { Activo = false, Saldo = Math.Round(c1.Saldo * 1.21m, 2) };\n// Interpolación de texto con $ y llaves\nConsole.WriteLine($"#{c2.Id} {c2.Nombre}: {c2.Saldo} EUR");'
             },
             {
                 "type": "warn",
-                "text": "Evita double o float para dinero en C#. El tipo decimal evita imprecisiones binarias como 0.1 + 0.2 = 0.30000000000000004."
+                "text": "Evita `double` o `float` para dinero en C#. El tipo `decimal` trabaja en base 10 y evita errores de redondeo binario como `0.1 + 0.2 = 0.30000000000000004`."
             }
         ],
         "quiz": {
@@ -249,16 +256,32 @@ check("FormatearFicha devuelve '#Id Nombre (Stock uds)'", ficha == "#7 Monitor (
         "theory": [
             {
                 "type": "p",
-                "text": "Al cargar miles de filas desde un archivo o base de datos, List<T> y Dictionary<TKey, TValue> son tus herramientas básicas. A diferencia de Python .get(), en C# se usa TryGetValue(clave, out var actual) para consultar sin lanzar excepciones."
+                "text": "Cuando trabajas con registros en memoria, `List<T>` guarda elementos en orden y `Dictionary<TKey, TValue>` asocia cada clave única con un valor (por ejemplo, cada categoría con su total acumulado)."
+            },
+            {
+                "type": "p",
+                "text": "Si lees `dict[clave]` y la clave aún no existe, C# lanza un error (`KeyNotFoundException`). Para acumular sin fallos usa `TryGetValue(clave, out var previo)`: si la clave no está, `previo` vale `0m` y puedes sumar encima sin problema."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["List<T>", "Lista ordenada que crece dinámicamente", "var lista = new List<Movimiento>();"],
+                    ["Dictionary<K, V>", "Tabla de pares clave-valor para buscar o acumular", "var tot = new Dictionary<string, decimal>();"],
+                    ["TryGetValue(k, out var v)", "Lee el valor si existe; si no, deja el valor por defecto (0m)", "tot.TryGetValue(cat, out var actual);"],
+                    ["a ?? b", "Si a es null, usa b en su lugar", "(m.Categoria ?? \"\").Trim()"],
+                    [".Trim().ToLowerInvariant()", "Quita espacios sobrantes y pasa a minúsculas", "\" Nube \".Trim().ToLowerInvariant()"],
+                    ["string.IsNullOrEmpty(s)", "Devuelve true si el texto es null o está vacío", "if (string.IsNullOrEmpty(cat)) continue;"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Acumular totales en Dictionary",
-                "code": 'var totales = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);\n\nforeach (var m in movimientos)\n{\n    totales.TryGetValue(m.Categoria, out var previo);\n    totales[m.Categoria] = previo + m.Importe;\n}'
+                "label": "Normalizar claves y acumular en Dictionary",
+                "code": 'var totales = new Dictionary<string, decimal>();\n\nforeach (var m in movimientos)\n{\n    // Limpia espacios y unifica mayúsculas; protege ante null con ??\n    var cat = (m.Categoria ?? "").Trim().ToLowerInvariant();\n    if (string.IsNullOrEmpty(cat) || m.Importe <= 0m)\n        continue; // Salta entradas inválidas\n\n    // Si cat no existe aún, previo vale 0m\n    totales.TryGetValue(cat, out var previo);\n    totales[cat] = Math.Round(previo + m.Importe, 2);\n}'
             },
             {
                 "type": "tip",
-                "text": "Normalizar las claves con .Trim().ToLowerInvariant() garantiza que \"Comida\" y \"comida\" se agrupen en la misma entrada."
+                "text": "Normalizar las claves con `.Trim().ToLowerInvariant()` garantiza que `\"Nube\"` y `\"  nube \"` se agrupen en la misma entrada."
             }
         ],
         "quiz": {
@@ -369,27 +392,32 @@ check("Lista vacía devuelve diccionario vacío", Solucion.TotalesPorCategoria(n
         "theory": [
             {
                 "type": "p",
-                "text": "LINQ (Language Integrated Query) es uno de los superpoderes de C#. Te permite escribir consultas declarativas con expresiones lambda (x => ...) que funcionan igual sobre listas en memoria, documentos XML y bases de datos con Entity Framework."
+                "text": "LINQ (Language Integrated Query) te permite filtrar, ordenar, transformar y sumar colecciones encadenando métodos cortos en lugar de escribir bucles `foreach` manuales."
+            },
+            {
+                "type": "p",
+                "text": "Cada operador recibe una expresión lambda como `p => p.Pagado`, que se lee «para cada elemento `p`, comprueba `p.Pagado`». La consulta no se ejecuta hasta que la cierras con un método final como `.ToList()` o `.Sum(...)`."
             },
             {
                 "type": "table",
-                "headers": ["Método LINQ", "Equivalente SQL", "Qué devuelve"],
+                "headers": ["Método LINQ", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ["Where(x => ...)", "WHERE", "Elementos que cumplen la condición"],
-                    ["Select(x => ...)", "SELECT", "Proyección / transformación de campos"],
-                    ["OrderByDescending(...)", "ORDER BY ... DESC", "Secuencia ordenada de mayor a menor"],
-                    ["Take(n)", "LIMIT n", "Los primeros n elementos"],
-                    ["Sum(x => ...)", "SUM(...)", "Total numérico"],
+                    ["Where(x => cond)", "Se queda solo con los elementos que cumplen la condición", "pedidos.Where(p => p.Pagado)"],
+                    ["OrderByDescending(x => val)", "Ordena de mayor a menor según el valor indicado", ".OrderByDescending(p => p.Total)"],
+                    ["Take(n)", "Toma como máximo los primeros n elementos", ".Take(3)"],
+                    ["Select(x => campo)", "Transforma cada elemento (por ejemplo, extrae un campo)", ".Select(p => p.Cliente)"],
+                    ["Sum(x => val)", "Suma un campo numérico (devuelve 0m si está vacío)", ".Sum(p => p.Total)"],
+                    ["ToList()", "Ejecuta la consulta y guarda el resultado en List<T>", ".ToList()"],
                 ]
             },
             {
                 "type": "code",
                 "label": "Encadenar operadores LINQ",
-                "code": 'var topNombres = pedidos\n    .Where(p => p.Pagado && p.Total >= 50m)\n    .OrderByDescending(p => p.Total)\n    .Take(3)\n    .Select(p => p.Cliente)\n    .ToList();'
+                "code": 'var topNombres = pedidos\n    .Where(p => p.Pagado && p.Total >= 50m) // 1. Filtra pagados >= 50\n    .OrderByDescending(p => p.Total)        // 2. Ordena de mayor a menor\n    .Take(3)                                // 3. Toma los 3 primeros\n    .Select(p => p.Cliente)                 // 4. Extrae solo el nombre\n    .ToList();                              // 5. Materializa en List<string>\n\n// Sum devuelve 0m automáticamente si la secuencia filtrada está vacía\nvar ingresos = pedidos.Where(p => p.Pagado).Sum(p => p.Total);'
             },
             {
                 "type": "tip",
-                "text": "LINQ tiene ejecución diferida: la consulta no se materializa hasta que llamas a .ToList(), .Count(), .Sum() o la recorres con foreach."
+                "text": "LINQ tiene ejecución diferida: la consulta no se evalúa hasta que llamas a `.ToList()`, `.Count()`, `.Sum()` o la recorres con `foreach`."
             }
         ],
         "quiz": {
@@ -511,16 +539,32 @@ check("Funciona con lista vacía",
         "theory": [
             {
                 "type": "p",
-                "text": "En .NET todo objeto que accede a archivos o conexiones implementa IDisposable. Escribir using var lector = new StreamReader(...) garantiza que .Dispose() cierre el archivo automáticamente al salir del método, incluso si ocurre una excepción (equivalente a with open en Python)."
+                "text": "Cuando abres un archivo del disco, el sistema operativo reserva un recurso que hay que liberar al terminar. En C#, poner `using var` delante de `StreamReader` garantiza que el archivo se cierre automáticamente al salir del método, incluso si ocurre un error."
+            },
+            {
+                "type": "p",
+                "text": "Antes de abrir un archivo conviene comprobar si existe con `File.Exists(ruta)`. Luego, `while (lector.ReadLine() is string linea)` lee línea a línea hasta llegar al final (cuando `ReadLine()` devuelve `null`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["File.Exists(ruta)", "Comprueba si el archivo existe antes de abrirlo", "if (!File.Exists(ruta)) return lista;"],
+                    ["using var sr = new StreamReader(...)", "Abre el archivo y lo cierra automáticamente al terminar", "using var sr = new StreamReader(ruta, Encoding.UTF8);"],
+                    ["Encoding.UTF8", "Asegura lectura correcta de tildes y eñes", "new StreamReader(ruta, Encoding.UTF8)"],
+                    ["sr.ReadLine() is string linea", "Lee la siguiente línea; para el bucle al llegar a null", "while (sr.ReadLine() is string linea)"],
+                    [".Trim()", "Elimina espacios y saltos sobrantes al inicio y final", "var limpia = linea.Trim();"],
+                    [".StartsWith('#')", "Comprueba si el texto empieza por un carácter", "if (!limpia.StartsWith('#')) ..."],
+                ]
             },
             {
                 "type": "code",
                 "label": "Lectura eficiente línea a línea con StreamReader",
-                "code": 'using System.Text;\n\nusing var lector = new StreamReader("clientes.txt", Encoding.UTF8);\nwhile (lector.ReadLine() is string linea)\n{\n    var limpia = linea.Trim();\n    if (limpia.Length > 0)\n        Console.WriteLine(limpia);\n}'
+                "code": 'using System.Text;\n\nif (!File.Exists("clientes.txt")) return; // Evita error si no existe\n\n// using var cierra el archivo automáticamente al salir del método\nusing var lector = new StreamReader("clientes.txt", Encoding.UTF8);\nwhile (lector.ReadLine() is string linea)\n{\n    var limpia = linea.Trim();\n    // Descarta líneas vacías y comentarios que empiezan por #\n    if (limpia.Length > 0 && !limpia.StartsWith(\'#\'))\n        Console.WriteLine(limpia);\n}'
             },
             {
                 "type": "tip",
-                "text": "Para archivos pequeños File.ReadLines(ruta, Encoding.UTF8) también lee en streaming sin cargar todo el archivo de golpe en RAM. Inspecciona clientes.txt en «Archivos y API»."
+                "text": "`File.ReadLines(ruta, Encoding.UTF8)` también lee línea a línea sin cargar todo el archivo en RAM (a diferencia de `File.ReadAllLines`). Inspecciona `clientes.txt` en «Archivos y API»."
             }
         ],
         "quiz": {
@@ -615,16 +659,32 @@ check("Si el archivo no existe devuelve lista vacía sin fallar", vacio != null 
         "theory": [
             {
                 "type": "p",
-                "text": "Nunca concatenes rutas a mano con \"\\\\\" o \"/\". Usa Path.Combine(carpeta, archivo) para que tu código funcione en Windows y Linux. Para añadir líneas al final de un fichero pasa append: true a StreamWriter."
+                "text": "Nunca construyas rutas uniendo `\"\\\\\"` o `\"/\"` a mano: usa `Path.Combine(carpeta, archivo)` para que funcione igual en Windows, Linux y macOS. Si la ruta incluye subcarpetas que aún no existen, extrae la carpeta con `Path.GetDirectoryName(ruta)` y créala con `Directory.CreateDirectory(dir)`."
+            },
+            {
+                "type": "p",
+                "text": "Para escribir líneas al final de un archivo sin borrar su contenido anterior, abre `StreamWriter` con `append: true` y `Encoding.UTF8`. Si pasas `append: false`, el archivo se sobrescribe desde cero."
+            },
+            {
+                "type": "table",
+                "headers": ["Método / clase", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Path.Combine(a, b)", "Une carpetas y archivo con el separador del sistema", "Path.Combine(\"logs\", \"app.log\")"],
+                    ["Path.GetDirectoryName(ruta)", "Obtiene la carpeta padre de una ruta (o vacío si no tiene)", "var dir = Path.GetDirectoryName(ruta);"],
+                    ["Directory.CreateDirectory(dir)", "Crea la carpeta (y padres) si no existe; si existe, no falla", "Directory.CreateDirectory(dir);"],
+                    ["new StreamWriter(ruta, append: true, ...)", "Abre para añadir al final sin borrar lo previo", "using var sw = new StreamWriter(ruta, append: true, Encoding.UTF8);"],
+                    ["sw.WriteLine(texto)", "Escribe una línea seguida de salto de línea", "sw.WriteLine(\"[INFO] Listo\");"],
+                    [".ToUpperInvariant()", "Convierte texto a mayúsculas sin depender del idioma", "nivel.Trim().ToUpperInvariant()"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Añadir línea en modo append con UTF-8",
-                "code": 'using System.Text;\n\nvar dir = Path.GetDirectoryName(ruta);\nif (!string.IsNullOrEmpty(dir))\n    Directory.CreateDirectory(dir);\n\nusing var sw = new StreamWriter(ruta, append: true, Encoding.UTF8);\nsw.WriteLine("[INFO] Proceso finalizado");'
+                "label": "Crear carpeta si falta y añadir línea en modo append",
+                "code": 'using System.Text;\n\n// Si la ruta tiene subcarpeta (ej. "logs/app.log"), la crea antes de escribir\nvar dir = Path.GetDirectoryName(ruta);\nif (!string.IsNullOrEmpty(dir))\n    Directory.CreateDirectory(dir);\n\n// append: true conserva las líneas previas y escribe al final\nusing var sw = new StreamWriter(ruta, append: true, Encoding.UTF8);\nsw.WriteLine($"[{nivel.Trim().ToUpperInvariant()}] {mensaje}");'
             },
             {
                 "type": "tip",
-                "text": "Pulsa «Ejecutar» y abre la pestaña «Archivos y API»: verás auditoria.log marcado como «Modificado» con tu nueva entrada al final."
+                "text": "Pulsa «Ejecutar» y abre la pestaña «Archivos y API»: verás `auditoria.log` marcado como «Modificado» con tu nueva entrada al final."
             }
         ],
         "quiz": {
@@ -716,16 +776,32 @@ check("Crea directorios intermedios si no existen",
         "theory": [
             {
                 "type": "p",
-                "text": "En Windows configurado en español, decimal.Parse(\"18.90\") interpreta el punto como separador de miles y devuelve 1890 en vez de 18,90. Al leer CSV, XML o APIs, pasa SIEMPRE CultureInfo.InvariantCulture."
+                "text": "En un PC configurado en español, el separador decimal es la coma y el punto se interpreta como separador de miles: `decimal.Parse(\"18.90\")` puede devolver `1890` en vez de `18,90`. Al leer datos de CSV, XML o APIs, pasa siempre `CultureInfo.InvariantCulture` para usar el punto decimal sin depender del idioma del sistema."
+            },
+            {
+                "type": "p",
+                "text": "Para leer un CSV real sin que una fila corrupta detenga el programa, salta la cabecera con `.Skip(1)`, divide cada línea con `.Split(',')` y valida los números con `TryParse` (devuelve `true` o `false` en lugar de lanzar una excepción)."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["File.ReadLines(ruta).Skip(1)", "Lee líneas en streaming saltando la primera (cabecera)", "foreach (var l in File.ReadLines(ruta, Encoding.UTF8).Skip(1))"],
+                    ["string.IsNullOrWhiteSpace(s)", "Comprueba si la línea está vacía o solo tiene espacios", "if (string.IsNullOrWhiteSpace(linea)) continue;"],
+                    ["linea.Split(',')", "Divide una línea CSV en un array de columnas", "var cols = linea.Split(',');"],
+                    ["CultureInfo.InvariantCulture", "Fuerza punto decimal independiente del idioma del PC", "CultureInfo.InvariantCulture"],
+                    ["decimal.TryParse(..., out var x)", "Intenta convertir texto a decimal sin lanzar error", "decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var p)"],
+                    ["int.TryParse(..., out var n)", "Intenta convertir texto a entero sin lanzar error", "int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var st)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Conversión segura independiente del idioma del PC",
-                "code": 'using System.Globalization;\n\nvar partes = "Pluma,18.90,5".Split(\',\');\nvar nombre = partes[0].Trim();\nvar precio = decimal.Parse(partes[1], CultureInfo.InvariantCulture);\nvar stock = int.Parse(partes[2], CultureInfo.InvariantCulture);'
+                "label": "Leer y validar una fila CSV sin fallos regionales",
+                "code": 'using System.Globalization;\n\nvar cols = "Pluma,18.90,5".Split(\',\');\nif (cols.Length >= 3)\n{\n    var nombre = cols[0].Trim();\n    // TryParse devuelve false si el texto no es un número válido (ej. "N/A")\n    bool okPrecio = decimal.TryParse(cols[1].Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var precio);\n    bool okStock = int.TryParse(cols[2].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var stock);\n    if (okPrecio && okStock)\n        Console.WriteLine($"{nombre}: {precio} EUR ({stock})");\n}'
             },
             {
                 "type": "warn",
-                "text": "Olvidar CultureInfo.InvariantCulture es uno de los bugs más caros en producción en aplicaciones .NET en España y Latinoamérica."
+                "text": "Olvidar `CultureInfo.InvariantCulture` es uno de los bugs más caros en producción en aplicaciones `.NET` en España y Latinoamérica."
             }
         ],
         "quiz": {
@@ -838,16 +914,32 @@ if (items.Count == 3)
         "theory": [
             {
                 "type": "p",
-                "text": "System.Text.Json viene integrado en .NET y es muy rápido. Como en JSON las claves suelen ir en camelCase (\"totalEur\") y en C# las propiedades van en PascalCase (TotalEur), activa siempre PropertyNameCaseInsensitive = true."
+                "text": "Deserializar es convertir texto JSON en objetos o listas tipadas de C#. La librería integrada `System.Text.Json` lo hace con `JsonSerializer.Deserialize<T>(json, opciones)` sin instalar nada externo."
+            },
+            {
+                "type": "p",
+                "text": "En JSON las claves suelen ir en `camelCase` (`\"totalEur\"`) mientras en C# las propiedades van en `PascalCase` (`TotalEur`), así que activa siempre `PropertyNameCaseInsensitive = true`. Para comparar textos de estado sin distinguir mayúsculas usa `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["File.ReadAllText(ruta)", "Lee todo el contenido de un archivo de texto", "var json = File.ReadAllText(\"pedidos.json\");"],
+                    ["JsonSerializerOptions", "Configura cómo leer o escribir JSON", "new JsonSerializerOptions { ... }"],
+                    ["PropertyNameCaseInsensitive = true", "Empareja \"cliente\" con Cliente sin importar mayúsculas", "PropertyNameCaseInsensitive = true"],
+                    ["JsonSerializer.Deserialize<T>(...)", "Convierte el texto JSON al tipo C# indicado", "JsonSerializer.Deserialize<List<PedidoDto>>(json, opts)"],
+                    ["?? new()", "Si Deserialize devuelve null, usa una lista vacía", "var lista = ... ?? new();"],
+                    ["string.Equals(a, b, OrdinalIgnoreCase)", "Compara dos textos ignorando mayúsculas/minúsculas", "string.Equals(p.Estado, \"entregado\", StringComparison.OrdinalIgnoreCase)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Leer una lista de records desde JSON",
-                "code": 'using System.Text.Json;\n\nvar json = File.ReadAllText("pedidos.json");\nvar opciones = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };\nvar pedidos = JsonSerializer.Deserialize<List<PedidoJson>>(json, opciones) ?? new();'
+                "label": "Leer una lista de records desde JSON y filtrar",
+                "code": 'using System.Text.Json;\n\nvar json = File.ReadAllText("pedidos.json");\n// Permite mapear claves JSON en minúsculas a propiedades C# en PascalCase\nvar opciones = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };\n// ?? new() evita null si el JSON estuviese vacío o fuera "null"\nvar pedidos = JsonSerializer.Deserialize<List<PedidoDto>>(json, opciones) ?? new();\n\nvar entregados = pedidos\n    .Where(p => string.Equals(p.Estado, "entregado", StringComparison.OrdinalIgnoreCase))\n    .ToList();'
             },
             {
                 "type": "tip",
-                "text": "Si una clave JSON tiene un nombre diferente al de tu propiedad C# (por ejemplo \"es_vip\"), puedes mapearla con [JsonPropertyName(\"es_vip\")]."
+                "text": "Si una clave JSON tiene un nombre distinto al de tu propiedad C# (por ejemplo `\"es_vip\"`), puedes mapearla con `[JsonPropertyName(\"es_vip\")]`."
             }
         ],
         "quiz": {
@@ -937,16 +1029,31 @@ check("Array JSON vacío devuelve 0", Solucion.ImporteEntregados("vacio.json") =
         "theory": [
             {
                 "type": "p",
-                "text": "Al exportar JSON desde .NET, JsonSerializerOptions te permite activar WriteIndented = true para que sea legible, PropertyNamingPolicy = JsonNamingPolicy.CamelCase para respetar el estándar JSON y JavaScriptEncoder.UnsafeRelaxedJsonEscaping para conservar tildes sin escaparlas."
+                "text": "Serializar es el paso inverso: convertir un `record` u objeto de C# en texto JSON con `JsonSerializer.Serialize(objeto, opciones)` y guardarlo en disco con `File.WriteAllText(ruta, texto)`."
+            },
+            {
+                "type": "p",
+                "text": "Por defecto el JSON sale en una sola línea y conserva `PascalCase`. Con `JsonSerializerOptions` puedes activar sangría legible (`WriteIndented`), convertir nombres a `camelCase` (`TotalLineas` pasa a `totalLineas`) y mantener tildes sin escapar."
+            },
+            {
+                "type": "table",
+                "headers": ["Opción / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["WriteIndented = true", "Añade saltos de línea y sangría legible al JSON", "WriteIndented = true"],
+                    ["JsonNamingPolicy.CamelCase", "Pasa la primera letra de cada propiedad a minúscula", "PropertyNamingPolicy = JsonNamingPolicy.CamelCase"],
+                    ["UnsafeRelaxedJsonEscaping", "Deja tildes y eñes tal cual en vez de \\u00e9", "Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping"],
+                    ["JsonSerializer.Serialize(obj, opts)", "Convierte un objeto C# a cadena JSON", "var txt = JsonSerializer.Serialize(resumen, opts);"],
+                    ["File.WriteAllText(ruta, txt)", "Crea o sobrescribe el archivo con el texto indicado", "File.WriteAllText(\"resumen.json\", txt);"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Guardar JSON indentado en camelCase",
-                "code": 'using System.Text.Encodings.Web;\nusing System.Text.Json;\n\nvar opciones = new JsonSerializerOptions\n{\n    WriteIndented = true,\n    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,\n    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,\n};\nvar texto = JsonSerializer.Serialize(informe, opciones);\nFile.WriteAllText("resumen.json", texto);'
+                "code": 'using System.Text.Encodings.Web;\nusing System.Text.Json;\n\nvar opciones = new JsonSerializerOptions\n{\n    WriteIndented = true,                              // JSON con saltos de línea\n    PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // TotalLineas -> totalLineas\n    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Conserva tildes\n};\nvar texto = JsonSerializer.Serialize(informe, opciones);\nFile.WriteAllText("resumen.json", texto);'
             },
             {
                 "type": "tip",
-                "text": "Tras pulsar «Ejecutar», abre «Archivos y API» para comprobar el contenido exacto del nuevo archivo resumen.json."
+                "text": "Tras pulsar «Ejecutar», abre «Archivos y API» para comprobar el contenido exacto del nuevo archivo `resumen.json`."
             }
         ],
         "quiz": {
@@ -1066,16 +1173,32 @@ if (File.Exists("test_resumen.json"))
         "theory": [
             {
                 "type": "p",
-                "text": "En entornos empresariales y facturación (facturas electrónicas, feeds, configuraciones .NET) el formato XML sigue muy vivo. XDocument (LINQ to XML) permite recorrer nodos con .Descendants(\"etiqueta\"), leer subelementos con (string)e.Element(\"...\") y atributos con (string)e.Attribute(\"...\")."
+                "text": "Un documento XML organiza datos en etiquetas anidadas (`<curso>...</curso>`) que pueden tener atributos (`activo=\"true\"`) y subelementos (`<titulo>`, `<precio>`). Con `XDocument.Load(ruta)` cargas el árbol XML en memoria y lo consultas directamente con LINQ."
+            },
+            {
+                "type": "p",
+                "text": "Para leer valores y convertirlos al tipo C# deseado se usan conversiones explícitas (casts) sobre `.Attribute(...)` y `.Element(...)`. Usar tipos anulables como `(bool?)` evita errores si un atributo falta (devuelve `null` en vez de lanzar excepción)."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["XDocument.Load(ruta)", "Carga un archivo XML desde disco", "var doc = XDocument.Load(\"catalogo.xml\");"],
+                    [".Descendants(\"tag\")", "Busca todas las etiquetas con ese nombre en el árbol", "doc.Descendants(\"curso\")"],
+                    [".Attribute(\"nombre\")", "Lee un atributo dentro de la etiqueta de apertura", "(bool?)c.Attribute(\"activo\") == true"],
+                    [".Element(\"nombre\")", "Lee una subetiqueta hija directa", "(decimal)c.Element(\"precio\")"],
+                    ["(string)elem", "Extrae el texto interior del elemento", "(string)c.Element(\"titulo\")"],
+                    [".OrderBy(x => x)", "Ordena de menor a mayor (alfabéticamente en string)", ".OrderBy(t => t).ToList()"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Consultar nodos XML con XDocument",
-                "code": 'using System.Xml.Linq;\n\nvar doc = XDocument.Load("catalogo.xml");\nvar titulos = doc.Descendants("curso")\n    .Where(x => (string)x.Attribute("nivel") == "basico")\n    .Select(x => (string)x.Element("titulo"))\n    .ToList();'
+                "label": "Consultar atributos y subelementos XML con XDocument",
+                "code": 'using System.Xml.Linq;\n\nvar doc = XDocument.Load("catalogo.xml");\nvar titulos = doc.Descendants("curso")                      // Todos los nodos <curso>\n    .Where(x => (bool?)x.Attribute("activo") == true        // Atributo activo="true"\n             && (decimal)x.Element("precio") <= 40m)        // Subelemento <precio>\n    .Select(x => (string)x.Element("titulo"))               // Texto de <titulo>\n    .OrderBy(t => t)                                        // Orden alfabético\n    .ToList();'
             },
             {
                 "type": "tip",
-                "text": "Hacer cast directo (decimal)nodo.Element(\"precio\") en LINQ to XML ya usa formato invariante (punto decimal) automáticamente."
+                "text": "Hacer cast directo `(decimal)nodo.Element(\"precio\")` en LINQ to XML ya interpreta el punto decimal con cultura invariante automáticamente."
             }
         ],
         "quiz": {
@@ -1169,16 +1292,32 @@ check("Con precioMaximo=100 sigue excluyendo inactivos",
         "theory": [
             {
                 "type": "p",
-                "text": "ADO.NET es la base de todo acceso a bases de datos en .NET (Dapper y Entity Framework funcionan por encima). El flujo siempre sigue tres objetos desechables con using var: Connection -> Command -> DataReader."
+                "text": "ADO.NET es la base de todo acceso a bases de datos SQL en .NET (Dapper y Entity Framework funcionan por encima). El flujo sigue siempre tres objetos con `using var` para cerrar recursos automáticamente: `SqliteConnection` (conexión), `SqliteCommand` (consulta) y `SqliteDataReader` (lector de filas)."
+            },
+            {
+                "type": "p",
+                "text": "Para un `SELECT` que devuelve varias filas llama a `cmd.ExecuteReader()`. Cada llamada a `reader.Read()` avanza a la siguiente fila y devuelve `false` al terminar; dentro del bucle lees cada columna según su posición empezando en `0` (`GetInt32(0)`, `GetString(1)`, `GetDecimal(2)`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["new SqliteConnection(...)", "Prepara la conexión al archivo .db", "using var conn = new SqliteConnection($\"Data Source={dbPath}\");"],
+                    ["conn.Open()", "Abre la conexión con la base de datos", "conn.Open();"],
+                    ["conn.CreateCommand()", "Crea un comando para escribir SQL", "using var cmd = conn.CreateCommand();"],
+                    ["cmd.ExecuteReader()", "Ejecuta un SELECT y devuelve un lector fila a fila", "using var reader = cmd.ExecuteReader();"],
+                    ["reader.Read()", "Avanza a la siguiente fila (false al final)", "while (reader.Read()) { ... }"],
+                    ["GetInt32 / GetString / GetDecimal", "Lee la columna por índice (0, 1, 2...)", "reader.GetString(1)"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Leer filas de biblioteca.db con SqliteDataReader",
-                "code": 'using Microsoft.Data.Sqlite;\n\nusing var conn = new SqliteConnection("Data Source=biblioteca.db");\nconn.Open();\n\nusing var cmd = conn.CreateCommand();\ncmd.CommandText = "SELECT id, titulo, precio FROM libros ORDER BY id";\n\nusing var reader = cmd.ExecuteReader();\nwhile (reader.Read())\n{\n    int id = reader.GetInt32(0);\n    string titulo = reader.GetString(1);\n    decimal precio = reader.GetDecimal(2);\n    Console.WriteLine($"{id}: {titulo} ({precio} EUR)");\n}'
+                "code": 'using Microsoft.Data.Sqlite;\n\nusing var conn = new SqliteConnection("Data Source=biblioteca.db");\nconn.Open();\n\nusing var cmd = conn.CreateCommand();\ncmd.CommandText = "SELECT id, titulo, precio FROM libros ORDER BY id";\n\n// ExecuteReader devuelve un cursor de solo lectura hacia adelante\nusing var reader = cmd.ExecuteReader();\nwhile (reader.Read())\n{\n    // Los índices coinciden con el orden de las columnas en el SELECT\n    int id = reader.GetInt32(0);\n    string titulo = reader.GetString(1);\n    decimal precio = reader.GetDecimal(2);\n    Console.WriteLine($"{id}: {titulo} ({precio} EUR)");\n}'
             },
             {
                 "type": "tip",
-                "text": "Abre la pestaña «Archivos y API» a la derecha: hemos incluido un visor automático de tablas SQLite para que inspecciones el contenido real de biblioteca.db."
+                "text": "Abre la pestaña «Archivos y API» a la derecha: hemos incluido un visor automático de tablas SQLite para que inspecciones el contenido real de `biblioteca.db`."
             }
         ],
         "quiz": {
@@ -1292,16 +1431,30 @@ if (res.Count == 3)
         "theory": [
             {
                 "type": "p",
-                "text": "Regla de oro del acceso a datos: JAMÁS interpoles valores del usuario dentro de una cadena SQL ($\"WHERE categoria = '{cat}'\"). Si alguien introduce \"' OR '1'='1\", alteraría la consulta y expondría toda la base de datos."
+                "text": "Regla de oro del acceso a datos: jamás pegues datos del usuario dentro de una cadena SQL (`$\"WHERE categoria = '{cat}'\"`). Si alguien escribe `' OR '1'='1`, rompe las comillas, altera la lógica de la consulta y puede exponer o borrar toda la base de datos (ataque de inyección SQL)."
+            },
+            {
+                "type": "p",
+                "text": "La solución son las consultas parametrizadas: escribe marcadores con `@` en el SQL (`@categoria`, `@precioMax`) y entrega sus valores aparte con `cmd.Parameters.AddWithValue`. Así el motor SQL trata el valor siempre como un dato literal, nunca como código ejecutable."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["@nombre", "Marcador de posición para un dato dentro del SQL", "WHERE categoria = @categoria"],
+                    ["cmd.Parameters.AddWithValue", "Asocia el marcador @nombre con su valor real de forma segura", "cmd.Parameters.AddWithValue(\"@categoria\", categoria);"],
+                    ["@\"...\"", "Cadena multilínea (verbatim) ideal para escribir SQL limpio", "cmd.CommandText = @\"SELECT ...\";"],
+                    ["ORDER BY col ASC", "Ordena los resultados de menor a mayor", "ORDER BY precio ASC"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Parámetros seguros con AddWithValue",
-                "code": 'using var cmd = conn.CreateCommand();\ncmd.CommandText = @"\n    SELECT titulo FROM libros\n    WHERE categoria = @cat AND precio <= @max\n    ORDER BY precio ASC;";\ncmd.Parameters.AddWithValue("@cat", categoria);\ncmd.Parameters.AddWithValue("@max", precioMax);'
+                "code": 'using var cmd = conn.CreateCommand();\n// @"..." permite escribir SQL en varias líneas de forma legible\ncmd.CommandText = @"\n    SELECT titulo FROM libros\n    WHERE categoria = @cat AND precio <= @max\n    ORDER BY precio ASC;";\n\n// Los valores viajan separados del SQL: las comillas no pueden alterar la consulta\ncmd.Parameters.AddWithValue("@cat", categoria);\ncmd.Parameters.AddWithValue("@max", precioMax);'
             },
             {
                 "type": "warn",
-                "text": "La prueba automática de esta lección lanzará un intento de inyección SQL (\"' OR '1'='1\") contra tu método para verificar que usas parámetros de verdad."
+                "text": "La prueba automática de esta lección lanzará un intento de inyección SQL (`\"' OR '1'='1\"`) contra tu método para verificar que usas parámetros de verdad."
             }
         ],
         "quiz": {
@@ -1407,16 +1560,31 @@ check("Resiste inyección SQL (\"' OR '1'='1\" devuelve lista vacía)",
         "theory": [
             {
                 "type": "p",
-                "text": "Para operaciones que modifican datos (INSERT, UPDATE, DELETE), cmd.ExecuteNonQuery() devuelve el número de filas afectadas (int). Para obtener el ID autogenerado tras un INSERT en SQLite, añade SELECT last_insert_rowid(); y usa ExecuteScalar()."
+                "text": "Para operaciones que modifican filas (`INSERT`, `UPDATE`, `DELETE`) no necesitas un lector: llama a `cmd.ExecuteNonQuery()`, que devuelve un `int` con el número de filas afectadas. En un `UPDATE`, comprobar `cmd.ExecuteNonQuery() > 0` te dice si el registro existía."
+            },
+            {
+                "type": "p",
+                "text": "Cuando insertas en una tabla con `INTEGER PRIMARY KEY AUTOINCREMENT`, puedes encadenar `SELECT last_insert_rowid();` en el mismo comando y leer el ID recién generado con `Convert.ToInt64(cmd.ExecuteScalar())`."
+            },
+            {
+                "type": "table",
+                "headers": ["Método / SQL", "Qué devuelve", "Cuándo usarlo"],
+                "rows": [
+                    ["cmd.ExecuteNonQuery()", "Número entero (int) de filas modificadas", "INSERT, UPDATE o DELETE"],
+                    ["cmd.ExecuteNonQuery() > 0", "true si al menos una fila existía y cambió", "Comprobar si un UPDATE encontró el id"],
+                    ["cmd.ExecuteScalar()", "Un único valor (primera fila, primera columna)", "COUNT(*) o last_insert_rowid()"],
+                    ["SELECT last_insert_rowid();", "Último ID autogenerado en la conexión actual", "Justo tras un INSERT en SQLite"],
+                    ["Convert.ToInt64(val)", "Convierte el resultado object de ExecuteScalar a long", "Convert.ToInt64(cmd.ExecuteScalar())"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Insertar y recuperar el ID recién creado",
-                "code": 'cmd.CommandText = @"\n    INSERT INTO articulos (nombre, stock, precio)\n    VALUES (@nombre, @stock, @precio);\n    SELECT last_insert_rowid();";\ncmd.Parameters.AddWithValue("@nombre", nombre);\ncmd.Parameters.AddWithValue("@stock", stock);\ncmd.Parameters.AddWithValue("@precio", precio);\nlong nuevoId = (long)cmd.ExecuteScalar();'
+                "label": "Insertar con ID autogenerado y actualizar con ExecuteNonQuery",
+                "code": '// 1) INSERT + recuperar el ID autogenerado\ncmd.CommandText = @"\n    INSERT INTO articulos (nombre, stock, precio)\n    VALUES (@nombre, @stock, @precio);\n    SELECT last_insert_rowid();";\ncmd.Parameters.AddWithValue("@nombre", nombre);\ncmd.Parameters.AddWithValue("@stock", stock);\ncmd.Parameters.AddWithValue("@precio", precio);\nlong nuevoId = Convert.ToInt64(cmd.ExecuteScalar());\n\n// 2) UPDATE devolviendo true solo si existía ese id\ncmd.CommandText = "UPDATE articulos SET stock = @stock WHERE id = @id;";\nbool existia = cmd.ExecuteNonQuery() > 0;'
             },
             {
                 "type": "tip",
-                "text": "Comprueba siempre almacen.db en «Archivos y API» después de pulsar «Ejecutar» para ver las filas insertadas y borradas en tiempo real."
+                "text": "Comprueba siempre `almacen.db` en «Archivos y API» después de pulsar «Ejecutar» para ver las filas insertadas y borradas en tiempo real."
             }
         ],
         "quiz": {
@@ -1549,16 +1717,31 @@ check("EliminarSinStock borra exactamente los 2 artículos con stock <= 0", borr
         "theory": [
             {
                 "type": "p",
-                "text": "Imagina una transferencia bancaria: restas 200 EUR de la cuenta A y luego ocurre un error antes de sumarlos a la cuenta B. Sin transacción el dinero desaparecería. Con conn.BeginTransaction() agrupas ambas sentencias en una unidad atómica: o haces tx.Commit() al final, o tx.Rollback() revierte todo."
+                "text": "En una transferencia bancaria restas dinero de la cuenta origen y lo sumas a la cuenta destino. Si la segunda cuenta no existe o ocurre un error a mitad de camino, sin transacción el dinero desaparecería. Una transacción agrupa varias sentencias SQL en una operación «todo o nada»."
+            },
+            {
+                "type": "p",
+                "text": "Inicia la transacción con `using var tx = conn.BeginTransaction()` y asigna `cmd.Transaction = tx` a cada comando. Si todo sale bien, llama a `tx.Commit()`; si falla una comprobación, llama a `tx.Rollback()` (y si sales del `using` sin confirmar, se revierte sola). Antes de abrir la BD, valida datos imposibles lanzando `throw new ArgumentException(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["throw new ArgumentException(...)", "Rechaza parámetros inválidos (ej. importe <= 0)", "if (importe <= 0m) throw new ArgumentException(\"...\");"],
+                    ["conn.BeginTransaction()", "Abre una transacción sobre la conexión abierta", "using var tx = conn.BeginTransaction();"],
+                    ["cmd.Transaction = tx", "Vincula un SqliteCommand a la transacción activa", "debit.Transaction = tx;"],
+                    ["tx.Commit()", "Confirma y guarda todos los cambios a la vez", "tx.Commit();"],
+                    ["tx.Rollback()", "Deshace todos los cambios hechos dentro de la transacción", "tx.Rollback(); return false;"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Patrón seguro de transacción en ADO.NET",
-                "code": 'using var tx = conn.BeginTransaction();\ntry\n{\n    using var cmd = conn.CreateCommand();\n    cmd.Transaction = tx;\n    cmd.CommandText = "UPDATE cuentas SET saldo = saldo - @imp WHERE id = @id";\n    ...\n    tx.Commit();\n}\ncatch\n{\n    tx.Rollback();\n    throw;\n}'
+                "code": 'if (importe <= 0m || origenId == destinoId)\n    throw new ArgumentException("Datos inválidos");\n\nusing var tx = conn.BeginTransaction();\n\n// Descuenta solo si la cuenta existe Y tiene saldo suficiente\nusing var debit = conn.CreateCommand();\ndebit.Transaction = tx;\ndebit.CommandText = "UPDATE cuentas SET saldo = saldo - @imp WHERE id = @id AND saldo >= @imp";\ndebit.Parameters.AddWithValue("@imp", importe);\ndebit.Parameters.AddWithValue("@id", origenId);\nif (debit.ExecuteNonQuery() == 0)\n{\n    tx.Rollback(); // Nada que confirmar: salimos devolviendo false\n    return false;\n}\n// ... acreditar cuenta destino y, si existe, confirmar con tx.Commit();'
             },
             {
                 "type": "tip",
-                "text": "Asigna siempre cmd.Transaction = tx a cada comando que participe en la transacción."
+                "text": "Asigna siempre `cmd.Transaction = tx` a cada comando que participe en la transacción; si olvidas hacerlo, ADO.NET lanzará un error."
             }
         ],
         "quiz": {
@@ -1695,16 +1878,32 @@ check("Lanza ArgumentException si importe <= 0 o misma cuenta", lanzo, "No lanz�
         "theory": [
             {
                 "type": "p",
-                "text": "En aplicaciones reales no se reparten sentencias SQL por botones o controladores. El patrón Repositorio define una interfaz (IClienteRepository) con operaciones de dominio (ObtenerActivos, BuscarPorId, Crear) e implementa el SQL en una única clase (ClienteRepository)."
+                "text": "En aplicaciones reales no se reparten consultas SQL por pantallas o servicios. El patrón Repositorio define una `interface` (un contrato con los métodos disponibles, como `IClienteRepository`) y encapsula todo el SQL en una única clase que la implementa (`ClienteRepository : IClienteRepository`)."
+            },
+            {
+                "type": "p",
+                "text": "Un detalle útil al mapear SQLite: los booleanos se guardan como `0` o `1`, así que se convierten con `r.GetInt32(3) == 1`. Además, al buscar un único registro por `id` usa `if (!r.Read()) return null;` en lugar de un bucle `while`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["interface IClienteRepository", "Define qué operaciones existen sin atarse a SQLite", "List<Cliente> ObtenerActivos();"],
+                    ["class Impl : IInterfaz", "Declara que la clase cumple ese contrato", "public class ClienteRepository : IClienteRepository"],
+                    ["private readonly string _connStr", "Guarda la cadena de conexión solo para esta clase", "_connStr = $\"Data Source={dbPath}\";"],
+                    ["r.GetInt64(0)", "Lee una columna INTEGER como long (64 bits)", "long id = r.GetInt64(0);"],
+                    ["r.GetInt32(3) == 1", "Convierte el 0/1 de SQLite a bool en C#", "bool activo = r.GetInt32(3) == 1;"],
+                    ["if (!r.Read()) return null;", "Devuelve null si la consulta no encontró ninguna fila", "if (!r.Read()) return null;"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Constructor que recibe la cadena de conexión",
-                "code": 'public class ClienteRepository : IClienteRepository\n{\n    private readonly string _connStr;\n    public ClienteRepository(string dbPath) => _connStr = $"Data Source={dbPath}";\n\n    private SqliteConnection Abrir()\n    {\n        var c = new SqliteConnection(_connStr);\n        c.Open();\n        return c;\n    }\n}'
+                "label": "Repositorio con método auxiliar Abrir() y búsqueda por ID",
+                "code": 'public class ClienteRepository : IClienteRepository\n{\n    private readonly string _connStr;\n    public ClienteRepository(string dbPath) => _connStr = $"Data Source={dbPath}";\n\n    // Método privado para no repetir la apertura de conexión en cada consulta\n    private SqliteConnection Abrir()\n    {\n        var c = new SqliteConnection(_connStr);\n        c.Open();\n        return c;\n    }\n\n    public Cliente BuscarPorId(long id)\n    {\n        using var conn = Abrir();\n        using var cmd = conn.CreateCommand();\n        cmd.CommandText = "SELECT id, nombre, email, activo FROM clientes WHERE id = @id;";\n        cmd.Parameters.AddWithValue("@id", id);\n        using var r = cmd.ExecuteReader();\n        if (!r.Read()) return null; // No existe ese id\n        return new Cliente(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3) == 1);\n    }\n}'
             },
             {
                 "type": "tip",
-                "text": "Gracias a la interfaz, en el futuro podrías cambiar SQLite por SQL Server o PostgreSQL sin tocar el resto del programa."
+                "text": "Gracias a la interfaz, en el futuro podrías cambiar SQLite por SQL Server, PostgreSQL o una lista en memoria para pruebas sin tocar el resto del programa."
             }
         ],
         "quiz": {
@@ -1891,11 +2090,27 @@ check("BuscarPorId devuelve null si no existe", repo.BuscarPorId(999) == null, "
         "theory": [
             {
                 "type": "p",
-                "text": "En acceso a datos casi todo el tiempo es espera de red o disco. Con async y await el hilo queda libre mientras la BD responde: void pasa a Task, int a Task<int> y List<T> a Task<List<T>>, y los métodos terminan en Async. Recuerda: dos await seguidos tardan lo mismo que en síncrono; solo ganas tiempo con Task.WhenAll en operaciones independientes (y cada consulta simultánea necesita su propia conexión)."
+                "text": "En acceso a datos casi todo el tiempo es espera de disco o red. Marcar un método con `async` y usar `await` en `OpenAsync()`, `ExecuteReaderAsync()` y `ReadAsync()` libera el hilo mientras la base de datos responde: el tipo de retorno pasa de `T` a `Task<T>` (y de `void` a `Task`)."
+            },
+            {
+                "type": "p",
+                "text": "Fíjate en dos detalles: `ExecuteReaderAsync()` devuelve un `DbDataReader` (requiere `using System.Data.Common;`), y en un repositorio en memoria donde no hay nada que esperar no pongas `async` — devuelve directamente `Task.FromResult(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Versión síncrona", "Versión asíncrona", "Qué hace / nota"],
+                "rows": [
+                    ["conn.Open()", "await conn.OpenAsync()", "Abre la conexión sin bloquear el hilo"],
+                    ["cmd.ExecuteScalar()", "await cmd.ExecuteScalarAsync()", "Devuelve un único valor (ej. COUNT(*))"],
+                    ["cmd.ExecuteReader()", "await cmd.ExecuteReaderAsync()", "Devuelve DbDataReader (requiere System.Data.Common)"],
+                    ["reader.Read()", "await reader.ReadAsync()", "Avanza a la siguiente fila de forma asíncrona"],
+                    ["return lista;", "return Task.FromResult(copia);", "Para métodos en memoria sin await (sin palabra async)"],
+                    ["reader[\"col\"]", "Convert.ToInt32(reader[\"id\"])", "Lee una columna por su nombre en lugar de por índice"],
+                ]
             },
             {
                 "type": "code",
-                "title": "De síncrono a asíncrono con DbDataReader y Task.FromResult",
+                "label": "De síncrono a asíncrono con DbDataReader y Task.FromResult",
                 "code": r'''using System.Data.Common;
 using Microsoft.Data.Sqlite;
 
@@ -1903,9 +2118,12 @@ public async Task<List<Profesor>> GetAllAsync()
 {
     var lista = new List<Profesor>();
     using var conn = new SqliteConnection(_connStr);
-    await conn.OpenAsync();
+    await conn.OpenAsync(); // Libera el hilo mientras abre la BD
+
     using var cmd = conn.CreateCommand();
     cmd.CommandText = "SELECT id, nombre, email FROM profesores ORDER BY id";
+
+    // ExecuteReaderAsync devuelve DbDataReader (requiere System.Data.Common)
     using DbDataReader reader = await cmd.ExecuteReaderAsync();
     while (await reader.ReadAsync())
     {
@@ -1918,15 +2136,13 @@ public async Task<List<Profesor>> GetAllAsync()
     return lista;
 }
 
-// En un repositorio en memoria no hay nada que esperar: sin async, devuelve Task.FromResult
+// En memoria no hay espera real: sin async, envuelve una copia con Task.FromResult
 public Task<List<Profesor>> GetAllInMemoryAsync()
     => Task.FromResult(new List<Profesor>(_profesores));'''
             },
             {
-                "type": "callout",
-                "variant": "tip",
-                "title": "DbDataReader y MapToEntity",
-                "text": "ExecuteReaderAsync() devuelve Task<DbDataReader> (necesita using System.Data.Common;). Los métodos de mapeo como MapToEntity no esperan a nada, así que siguen siendo síncronos normales."
+                "type": "tip",
+                "text": "Dos `await` seguidos se ejecutan uno tras otro (tardan lo mismo que en síncrono). Solo ganas tiempo en paralelo con `Task.WhenAll` sobre operaciones independientes, usando una conexión distinta por consulta."
             }
         ],
         "quiz": {
@@ -2080,11 +2296,26 @@ check("InMemoryProfesorRepo devuelve copia con Task.FromResult",
         "theory": [
             {
                 "type": "p",
-                "text": "En una relación N:1 (muchos cursos tienen un profesor), la entidad Curso guarda ProfesorId y además la propiedad anulable Profesor? Profesor. Al hacer INNER JOIN entre cursos y profesores, ambas tablas tienen id y nombre: usa siempre alias tabla_columna (c.id AS curso_id, p.nombre AS profesor_nombre) porque sin alias reader[\"nombre\"] leería la primera columna sin avisar."
+                "text": "En una relación N:1 (muchos cursos pertenecen a un profesor), un `INNER JOIN` trae cada curso junto a su profesor en una sola consulta. Como ambas tablas tienen columnas `id` y `nombre`, usa siempre alias `tabla_columna` (`c.id AS curso_id`, `p.nombre AS profesor_nombre`), porque sin alias `reader[\"nombre\"]` leería la primera columna repetida sin avisar."
+            },
+            {
+                "type": "p",
+                "text": "En una relación 1:N (un profesor tiene varios cursos), un `LEFT JOIN` incluye también a los profesores sin cursos (con `NULL` en las columnas de curso). Usa un `Dictionary<int, Profesor>` para no duplicar al mismo profesor si tiene varios cursos, y comprueba `reader[\"curso_id\"] != DBNull.Value` antes de añadir cada curso."
+            },
+            {
+                "type": "table",
+                "headers": ["Patrón", "Para qué sirve", "Ejemplo"],
+                "rows": [
+                    ["INNER JOIN", "Une filas que tienen pareja en ambas tablas (N:1)", "FROM cursos c INNER JOIN profesores p ON c.profesor_id = p.id"],
+                    ["LEFT JOIN", "Conserva la tabla izquierda aunque no tenga hijos (1:N)", "FROM profesores p LEFT JOIN cursos c ON c.profesor_id = p.id"],
+                    ["AS tabla_columna", "Evita colisiones cuando dos tablas tienen id o nombre", "c.id AS curso_id, p.nombre AS profesor_nombre"],
+                    ["Dictionary<int, Profesor>", "Reutiliza el mismo objeto Profesor en filas repetidas", "if (!porId.ContainsKey(profId)) { ... }"],
+                    ["!= DBNull.Value", "Detecta que el LEFT JOIN no trajo ningún curso (NULL)", "if (reader[\"curso_id\"] != DBNull.Value)"],
+                ]
             },
             {
                 "type": "code",
-                "title": "1:N con LEFT JOIN, Dictionary<int, Profesor> y DBNull.Value",
+                "label": "Agrupar relación 1:N con LEFT JOIN, Dictionary y DBNull.Value",
                 "code": r'''// LEFT JOIN incluye profesores sin cursos (sus columnas curso_* llegan como DBNull.Value)
 var profesores = new List<Profesor>();
 var porId = new Dictionary<int, Profesor>();
@@ -2092,23 +2323,28 @@ var porId = new Dictionary<int, Profesor>();
 while (await reader.ReadAsync())
 {
     int profId = Convert.ToInt32(reader["profesor_id"]);
+    // Solo creamos el Profesor la primera vez que aparece su id
     if (!porId.ContainsKey(profId))
     {
         var p = new Profesor { Id = profId, Nombre = reader["profesor_nombre"].ToString() ?? "" };
         profesores.Add(p);
         porId[profId] = p;
     }
+    // Solo añadimos Curso si esta fila no viene con NULL del LEFT JOIN
     if (reader["curso_id"] != DBNull.Value)
     {
-        porId[profId].Cursos.Add(new Curso { Id = Convert.ToInt32(reader["curso_id"]), Nombre = reader["curso_nombre"].ToString() ?? "", ProfesorId = profId });
+        porId[profId].Cursos.Add(new Curso
+        {
+            Id = Convert.ToInt32(reader["curso_id"]),
+            Nombre = reader["curso_nombre"].ToString() ?? "",
+            ProfesorId = profId
+        });
     }
 }'''
             },
             {
-                "type": "callout",
-                "variant": "warn",
-                "title": "Forma 1 (1 consulta + Dictionary) vs Forma 2 (2 consultas / problema 1+N)",
-                "text": "Para traer toda la lista de profesores con sus cursos usa Forma 1 (1 sola consulta LEFT JOIN + Dictionary): evita repetir profesores y evita el problema de 1 + N consultas. Para traer un solo profesor por id, 2 consultas separadas (GetByIdAsync + cursos WHERE profesor_id = @id) son más simples."
+                "type": "warn",
+                "text": "Para listar todos los profesores con sus cursos usa 1 sola consulta (`LEFT JOIN` + `Dictionary`): evitas el problema `1 + N` (lanzar una consulta extra por cada profesor). Para traer un solo profesor por `id`, 2 consultas separadas son más simples."
             }
         ],
         "quiz": {
@@ -2306,34 +2542,45 @@ check("Hans Weber (sin cursos) aparece con Cursos.Count == 0 gracias a LEFT JOIN
         "theory": [
             {
                 "type": "p",
-                "text": "Una relación 1:1 en BD es una FK con UNIQUE (en carnets, alumno_id es FK y UNIQUE; sin UNIQUE sería 1:N) y en C# es una propiedad anulable (Carnet? Carnet). Con LEFT JOIN sale una sola fila por alumno: no hace falta diccionario, solo comprobar DBNull.Value antes de instanciar Carnet."
+                "text": "Una relación 1:1 en SQL es una clave foránea con `UNIQUE` (cada alumno tiene como máximo un carnet), así que un `LEFT JOIN` devuelve exactamente una fila por alumno sin necesitar `Dictionary`: solo comprueba `DBNull.Value` antes de crear `Carnet`. En una tabla intermedia N:M (como `matriculas`), si una columna puede ser `NULL` (como `nota`), guárdala en C# en un tipo anulable `decimal?`."
+            },
+            {
+                "type": "p",
+                "text": "Al contar hijos con `LEFT JOIN` y `GROUP BY`, un curso sin matrículas genera igualmente 1 fila con `NULL` en las columnas de `matriculas`: usa `COUNT(m.alumno_id)` (devuelve `0` al ignorar `NULL`), nunca `COUNT(*)` (devolvería `1` por error)."
+            },
+            {
+                "type": "table",
+                "headers": ["Caso", "Clave SQL / C#", "Detalle importante"],
+                "rows": [
+                    ["Relación 1:1", "LEFT JOIN + DBNull.Value", "Sin Dictionary: UNIQUE garantiza 1 fila por alumno"],
+                    ["Relación N:M con datos", "INNER JOIN tabla intermedia", "Filtra con prefijo de tabla: WHERE m.alumno_id = @id"],
+                    ["Columna numérica NULL", "decimal? con DBNull.Value", "reader[\"nota\"] == DBNull.Value ? null : Convert.ToDecimal(..., InvariantCulture)"],
+                    ["Contar con LEFT JOIN", "COUNT(m.alumno_id) + GROUP BY", "Ignora NULL y da 0 en cursos vacíos (COUNT(*) daría 1)"],
+                    ["Autorrelación", "Misma tabla con 2 alias", "FROM profesores p LEFT JOIN profesores co ON p.coordinador_id = co.id"],
+                ]
             },
             {
                 "type": "code",
-                "title": "N:M con datos (Matricula), agregados COUNT(col) y autorrelación",
-                "code": r'''// 1) N:M con datos (nota puede ser NULL -> decimal?): dos INNER JOIN y prefijo m.alumno_id en WHERE
-SELECT c.nombre AS curso_nombre, m.nota
-FROM matriculas m
-INNER JOIN cursos c ON m.curso_id = c.id
-WHERE m.alumno_id = @id;
+                "label": "N:M con decimal? anulable, COUNT(col) y autorrelación",
+                "code": r'''// 1) N:M con datos: leer nota que puede ser NULL en SQL -> decimal? en C#
+decimal? nota = reader["nota"] == DBNull.Value
+    ? null
+    : Convert.ToDecimal(reader["nota"], CultureInfo.InvariantCulture);
 
-// 2) Agregado con LEFT JOIN: usa COUNT(m.alumno_id), NO COUNT(*)
-//    Con LEFT JOIN un curso sin alumnos tiene 1 fila con NULL -> COUNT(*) daría 1, COUNT(m.alumno_id) da 0
+// 2) Agregado con LEFT JOIN: COUNT(m.alumno_id) ignora NULL (da 0 si no hay alumnos)
 SELECT c.nombre AS curso_nombre, COUNT(m.alumno_id) AS numero_alumnos
 FROM cursos c
 LEFT JOIN matriculas m ON m.curso_id = c.id
 GROUP BY c.id, c.nombre;
 
-// 3) Autorrelación (coordinador de un profesor es otro profesor): misma tabla con 2 alias
+// 3) Autorrelación: misma tabla unida consigo misma usando dos alias (p y co)
 SELECT p.nombre, co.nombre AS coordinador
 FROM profesores p
 LEFT JOIN profesores co ON p.coordinador_id = co.id;'''
             },
             {
-                "type": "callout",
-                "variant": "warn",
-                "title": "Padre e hijos: transacciones y orden de borrado",
-                "text": "Al insertar un padre y sus hijos con varios INSERT seguidos, si falla el segundo la BD queda a medias salvo que los envuelvas en una transacción. Al borrar, la FK impide borrar un curso que aún tiene matrículas: borra primero las matrículas hijas y después el curso padre."
+                "type": "warn",
+                "text": "Al insertar un padre y sus hijos en varios `INSERT`, envuélvelos en una transacción para no dejar datos a medias si falla el segundo. Al borrar, elimina primero las filas hijas (matrículas) y después el padre (curso) para respetar la clave foránea."
             }
         ],
         "quiz": {
@@ -2531,16 +2778,31 @@ check("Agregado LEFT JOIN + COUNT(m.alumno_id): Inglés=2, Francés=1, Alemán=0
         "theory": [
             {
                 "type": "p",
-                "text": "En .NET moderno el acceso a datos remotos se hace con HttpClient junto a async/await para no bloquear hilos mientras llega la respuesta de red. El método GetFromJsonAsync<T> (de System.Net.Http.Json) descarga y deserializa en una sola línea."
+                "text": "Para consumir datos de una API REST por HTTP en .NET se usa `HttpClient` junto con `async`/`await`, de modo que el programa no bloquea el hilo mientras llega la respuesta por red."
+            },
+            {
+                "type": "p",
+                "text": "Con `using System.Net.Http.Json;`, el método `GetFromJsonAsync<T>(url)` hace el `GET` y deserializa el JSON en una sola línea (ya ignora mayúsculas/minúsculas por defecto). Añade `?? new()` para garantizar una lista no nula y luego filtra con LINQ."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["static readonly HttpClient", "Cliente HTTP reutilizable durante toda la app", "private static readonly HttpClient Http = new();"],
+                    ["GetFromJsonAsync<T>(url)", "Hace GET, lee el JSON y lo convierte al tipo T", "await Http.GetFromJsonAsync<List<LibroApi>>(Url)"],
+                    ["?? new()", "Si la API devuelve null, sustituye por lista vacía", "var libros = await ... ?? new();"],
+                    ["async Task<List<string>>", "Firma de un método asíncrono que devuelve List<string>", "public static async Task<List<string>> ObtenerAsync()"],
+                    ["System.Net.Http.Json", "Espacio de nombres que aporta GetFromJsonAsync", "using System.Net.Http.Json;"],
+                ]
             },
             {
                 "type": "code",
-                "label": "GET asíncrono contra la API local",
-                "code": 'using System.Net.Http.Json;\n\nprivate static readonly HttpClient Http = new();\nvar libros = await Http.GetFromJsonAsync<List<LibroApi>>(\n    "http://127.0.0.1:8765/api/mock/libros"\n);'
+                "label": "GET asíncrono contra la API local y filtrado LINQ",
+                "code": 'using System.Net.Http.Json;\n\nprivate static readonly HttpClient Http = new();\n\n// Descarga el JSON y lo deserializa directamente a List<LibroApi>\nvar libros = await Http.GetFromJsonAsync<List<LibroApi>>(\n    "http://127.0.0.1:8765/api/mock/libros"\n) ?? new();\n\n// Ya en memoria, puedes filtrar y proyectar con LINQ\nvar titulos = libros.Where(l => l.Disponible).Select(l => l.Titulo).ToList();'
             },
             {
                 "type": "tip",
-                "text": "Reutiliza una instancia static readonly HttpClient en vez de crear una nueva en cada llamada para evitar agotar sockets en producción."
+                "text": "Reutiliza siempre una instancia `static readonly HttpClient` en vez de crear `new HttpClient()` en cada llamada para evitar agotar sockets en producción."
             }
         ],
         "quiz": {
@@ -2640,16 +2902,32 @@ check("Consulta la API REST real y filtra los libros disponibles",
         "theory": [
             {
                 "type": "p",
-                "text": "Este flujo ETL (Extraer, Transformar, Cargar) es el día a día del acceso a datos profesional: consumes un servicio REST externo, persiste una copia local en SQLite usando INSERT OR REPLACE dentro de una transacción para que sea idempotente (puedes ejecutarla varias veces sin duplicados) y generas un informe JSON de auditoría."
+                "text": "Este proyecto reúne todo el curso en un flujo ETL real (**Extraer** de la API REST con `HttpClient`, **Transformar** los datos y **Cargar** en SQLite y JSON). Usar `CREATE TABLE IF NOT EXISTS` e `INSERT OR REPLACE` dentro de una transacción hace el proceso **idempotente**: puedes ejecutarlo varias veces sin duplicar filas ni fallar por clave primaria."
+            },
+            {
+                "type": "p",
+                "text": "Al guardar en SQLite convierte el `bool` con `l.Disponible ? 1 : 0`. Al terminar la transacción, calcula cuántos hay disponibles con `libros.Count(l => l.Disponible)` y serializa el `ReporteSync` en JSON indentado y `camelCase`."
+            },
+            {
+                "type": "table",
+                "headers": ["Paso del flujo", "Herramienta / SQL", "Para qué sirve"],
+                "rows": [
+                    ["1. Extraer", "Http.GetFromJsonAsync<List<LibroRemoto>>(Url)", "Descarga y deserializa el catálogo remoto"],
+                    ["2. Preparar tabla", "CREATE TABLE IF NOT EXISTS libros (...)", "Crea la tabla solo si no existía todavía"],
+                    ["3. Upsert idempotente", "INSERT OR REPLACE INTO libros VALUES (...)", "Inserta filas nuevas o actualiza las ya existentes por id"],
+                    ["4. Bool a SQLite", "l.Disponible ? 1 : 0", "Convierte true/false de C# al entero 1/0 de SQLite"],
+                    ["5. Transacción", "BeginTransaction() + Commit()", "Aplica todo el lote de golpe y mucho más rápido"],
+                    ["6. Reporte JSON", "JsonSerializer.Serialize(rep, opts)", "Exporta ReporteSync indentado en camelCase"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Upsert idempotente en SQLite",
-                "code": 'CREATE TABLE IF NOT EXISTS libros (\n    id INTEGER PRIMARY KEY,\n    titulo TEXT NOT NULL,\n    autor TEXT NOT NULL,\n    disponible INTEGER NOT NULL\n);\nINSERT OR REPLACE INTO libros (id, titulo, autor, disponible)\nVALUES (@id, @titulo, @autor, @disp);'
+                "label": "Crear tabla y hacer upsert idempotente en SQLite",
+                "code": '-- Crea la tabla solo la primera vez\nCREATE TABLE IF NOT EXISTS libros (\n    id INTEGER PRIMARY KEY,\n    titulo TEXT NOT NULL,\n    autor TEXT NOT NULL,\n    disponible INTEGER NOT NULL\n);\n\n-- Inserta si el id es nuevo, o reemplaza la fila si ya existía\nINSERT OR REPLACE INTO libros (id, titulo, autor, disponible)\nVALUES (@id, @titulo, @autor, @disp);'
             },
             {
                 "type": "tip",
-                "text": "Al ejecutar tu proyecto final, abre «Archivos y API»: verás tanto la base sync.db con todas sus filas como reporte_sync.json recién creados."
+                "text": "Al ejecutar tu proyecto final, abre «Archivos y API»: verás tanto la base `sync.db` con todas sus filas como `reporte_sync.json` recién creados."
             }
         ],
         "quiz": {

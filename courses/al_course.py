@@ -104,16 +104,24 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "AL (Application Language) es el lenguaje de Microsoft Dynamics 365 Business Central. No distingue mayúsculas de minúsculas, las cadenas van entre comillas simples ('hola'), los nombres con espacios o puntos van entre comillas dobles (\"Unit Price\"), se asigna con := y se compara con =."
+                "text": "AL (Application Language) es el lenguaje de Microsoft Dynamics 365 Business Central. No distingue mayúsculas de minúsculas y organiza la lógica en objetos numerados llamados `codeunit`. Dentro de cada procedimiento las variables se declaran antes del código en una sección `var`, el bloque va entre `begin ... end;` y para devolver un resultado se usa `exit(valor);` (no existe `return`)."
+            },
+            {
+                "type": "p",
+                "text": "Fíjate bien en los signos: se asigna con `:=` y se compara con `=`; el texto literal va entre comillas simples (`'hola'`), mientras que las comillas dobles (`\"Unit Price\"`) encierran nombres de objetos o campos con espacios o puntos. Para montar textos con variables se usa `StrSubstNo` con marcadores `%1`, `%2`, `%3`."
             },
             {
                 "type": "table",
-                "headers": ["Sintaxis AL", "Uso", "Ejemplo"],
+                "headers": ["Sintaxis AL", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ["var ... begin ... end;", "Variables antes del código", "Total: Decimal;"],
-                    [":=  y  =", "Asignar vs comparar", "Total := Base * 1.21;"],
-                    ["'texto' vs \"campo\"", "Cadena vs identificador", "Rec.\"No.\" := 'C01';"],
-                    ["StrSubstNo('%1', x)", "Plantilla posicional", "StrSubstNo('%1 EUR', 99)"],
+                    ["codeunit ID \"Nombre\"", "Objeto que agrupa procedimientos y lógica", "codeunit 50100 \"Facturacion\""],
+                    ["trigger OnRun()", "Punto de entrada que se ejecuta al lanzar la codeunit", "trigger OnRun() begin ... end;"],
+                    ["var ... begin ... end;", "Declara variables antes del cuerpo ejecutable", "var Total: Decimal; begin ... end;"],
+                    [":=  y  =", "Asignar valor vs comparar igualdad", "Total := Base * 1.21;"],
+                    ["exit(valor);", "Devuelve un resultado y sale del procedimiento", "exit(Total);"],
+                    ["'texto' vs \"campo\"", "Cadena de texto vs nombre de objeto o campo", "Rec.\"No.\" := 'C01';"],
+                    ["Round(num, 0.01)", "Redondea un Decimal al número de decimales indicado", "Round(Base * 1.21, 0.01)"],
+                    ["StrSubstNo('%1', x)", "Inserta valores en una plantilla posicional", "StrSubstNo('%1x %2: %3 EUR', 2, 'Teclado', 121)"],
                 ]
             },
             {
@@ -121,20 +129,25 @@ LESSONS = [
                 "label": "Ejemplo básico en una Codeunit",
                 "code": r'''codeunit 50100 "Ejemplo"
 {
+    // Los parámetros se separan con ';' y el tipo de retorno va tras ':'
     procedure CalcularIva(Base: Decimal): Decimal
     begin
-        exit(Round(Base * 1.21, 0.01));
+        exit(Round(Base * 1.21, 0.01)); // Devuelve el importe redondeado a 2 decimales
     end;
 
+    // OnRun se ejecuta automáticamente al pulsar «Ejecutar»
     trigger OnRun()
+    var
+        Total: Decimal;
     begin
-        Message('Total: %1 EUR', CalcularIva(50));
+        Total := CalcularIva(50);
+        Message(StrSubstNo('Total: %1 EUR', Total)); // Muestra el mensaje por pantalla
     end;
 }'''
             },
             {
                 "type": "tip",
-                "text": "En AL no existe `return`: se devuelve un valor con `exit(valor);`. `Code[20]` convierte el texto automáticamente a mayúsculas."
+                "text": "En AL los parámetros de un procedimiento se separan con punto y coma (`;`), no con coma. Además, el tipo `Code[20]` convierte automáticamente el texto a mayúsculas."
             }
         ],
         "quiz": {
@@ -217,31 +230,47 @@ check("CrearResumen formatea con StrSubstNo", res == "2x Teclado: 121 EUR", f"Ob
         "theory": [
             {
                 "type": "p",
-                "text": "En Business Central moderno se prefieren los objetos `enum` (con `Extensible = true;`) frente al antiguo tipo `Option`. Para leer un valor se usa doble dos puntos (`\"Nivel Cliente\"::Oro`) y para evaluar múltiples casos o rangos usa `case ... of`."
+                "text": "Un `enum` define una lista cerrada de estados o categorías con nombre (por ejemplo, niveles de cliente o estados de un pedido), donde cada opción lleva un número y un texto visible (`Caption`). Al añadir `Extensible = true;` permites que otras extensiones de Business Central agreguen nuevos valores en el futuro sin tocar tu código."
+            },
+            {
+                "type": "p",
+                "text": "Para acceder a un valor concreto de un enum se usa el operador doble dos puntos `::` (como `\"Nivel Cliente\"::Oro` o `Nivel::Oro`). Para tomar decisiones puedes usar `if ... then ... else` o, cuando comparas varios valores o rangos numéricos (`0 .. 99`), la sentencia `case ... of ... end;`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["enum ID \"Nombre\"", "Declara un tipo enumerado reutilizable", "enum 50100 \"Nivel Cliente\""],
+                    ["Extensible = true;", "Permite añadir más valores desde otras extensiones", "Extensible = true;"],
+                    ["value(n; Nombre)", "Define una opción con su índice y etiqueta", "value(2; Oro) { Caption = 'Oro'; }"],
+                    ["Enum::Valor", "Referencia un miembro concreto de un enum", "\"Nivel Cliente\"::Oro"],
+                    ["if ... then ... else", "Ejecuta una rama según una condición booleana", "if Compras >= 5000 then exit(...)"],
+                    ["case ... of ... end;", "Compara una expresión contra valores o rangos (..)", "case Nivel of Nivel::Oro: exit(12); end;"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Enum extensible y sentencia case",
                 "code": r'''enum 50100 "Estado Pedido"
 {
-    Extensible = true;
+    Extensible = true; // Permite ampliar valores en el futuro
     value(0; Abierto) { Caption = 'Abierto'; }
     value(1; Lanzado) { Caption = 'Lanzado'; }
 }
 
 // Dentro de un procedure:
 case Puntos of
-    0 .. 99:
+    0 .. 99:          // Rango inclusivo de 0 a 99
         exit('Bronce');
     100 .. 499:
         exit('Plata');
-    else
+    else              // Cualquier otro valor
         exit('Oro');
 end;'''
             },
             {
                 "type": "warn",
-                "text": "En AL NO se pone punto y coma `;` justo antes de la palabra `else` dentro de un `if ... then ... else`."
+                "text": "En AL NO se pone punto y coma `;` justo antes de la palabra `else` dentro de un `if ... then ... else`: escribir `exit(1); else` provoca un error de sintaxis."
             }
         ],
         "quiz": {
@@ -367,20 +396,37 @@ check("DescuentoPorNivel devuelve 12, 5 y 0", d_oro == 12 and d_pl == 5 and d_es
         "theory": [
             {
                 "type": "p",
-                "text": "Business Central incluye funciones de texto clásicas muy prácticas (todas con índice inicial **1**, no 0): `CopyStr(s, pos, len)`, `DelChr(s, '<>', ' ')` para recortar bordes (o `'='` para eliminar en toda la cadena), `UpperCase(s)`, `StrLen(s)` e `IncStr('FAC-009')` → `'FAC-010'`."
+                "text": "En AL el bucle `for i := 1 to Limite do` recorre todos los enteros desde `1` hasta `Limite` **inclusive** (si el cuerpo tiene más de una línea, envuélvelo en `begin ... end;`). Para comprobar divisibilidad o números impares se usa el operador `mod` (resto de la división entera) y para acumular valores tienes `+=`."
+            },
+            {
+                "type": "p",
+                "text": "Business Central trae funciones nativas muy útiles para limpiar códigos y numerar documentos. Recuerda que en AL las posiciones de texto empiezan en **1** (no en 0): la primera letra siempre está en el índice 1."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / Función", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["for i := 1 to N do", "Repite el bloque desde 1 hasta N inclusive", "for i := 1 to 3 do Suma += i;"],
+                    ["a mod b", "Devuelve el resto de la división entera", "(i mod 2) = 1"],
+                    ["CopyStr(s, pos, len)", "Extrae len caracteres desde pos (base 1)", "CopyStr('BUSINESS', 1, 4) -> 'BUSI'"],
+                    ["DelChr(s, modo, chars)", "Elimina caracteres ('=' en toda la cadena, '<>' en bordes)", "DelChr(' b-12 ', '=', ' -') -> 'b12'"],
+                    ["UpperCase(s)", "Convierte todo el texto a mayúsculas", "UpperCase('b12') -> 'B12'"],
+                    ["IncStr(s)", "Incrementa en 1 el número final de una serie", "IncStr('FAC-009') -> 'FAC-010'"],
+                ]
             },
             {
                 "type": "code",
                 "label": "IncStr y bucle for inclusivo",
                 "code": r'''Codigo := 'PED-001';
+// Recorre 1, 2 y 3 (ambos extremos incluidos)
 for i := 1 to 3 do begin
     Message(Codigo);
-    Codigo := IncStr(Codigo);
+    Codigo := IncStr(Codigo); // 'PED-001' -> 'PED-002' -> 'PED-003'
 end;'''
             },
             {
                 "type": "tip",
-                "text": "`DelChr(Txt, '=', ' -')` elimina todos los espacios y guiones dentro de `Txt`. Con `'<>'` solo recorta principio y fin."
+                "text": "`DelChr(Txt, '=', ' -')` elimina todos los espacios y guiones en cualquier parte de `Txt`. Si pasas `'<>'` en lugar de `'='`, solo recorta principio y final."
             }
         ],
         "quiz": {
@@ -489,24 +535,41 @@ check("SiguienteSerie('FAC-008', 3) = 'FAC-011'", rt.call("TextoUtil", "Siguient
         "theory": [
             {
                 "type": "p",
-                "text": "Por defecto los parámetros en AL pasan por valor. Anteponer `var` los pasa por referencia (igual que `ref` en C# o `ByRef` en VB). Además, `Evaluate(Destino, Texto)` devuelve `true` si pudo convertir `Texto` al tipo de `Destino` sin lanzar error."
+                "text": "Por defecto, cuando pasas un argumento a un procedimiento en AL se entrega una **copia** (paso por valor): modificarlo dentro no cambia la variable original. Si antepones la palabra `var` al parámetro, pasa **por referencia**, de modo que cualquier cambio dentro del procedimiento actualiza directamente la variable de quien llamó."
+            },
+            {
+                "type": "p",
+                "text": "Para detener la ejecución ante un dato inválido usa `Error('mensaje %1', valor)`. Y cuando necesites convertir un texto a número sin que el programa se rompa si el texto es incorrecto, usa `Evaluate(Destino, Texto)`: devuelve `true` si la conversión funcionó (y guarda el resultado en `Destino`) o `false` si falló."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Param: Tipo", "Paso por valor (recibe una copia)", "Delta: Integer"],
+                    ["var Param: Tipo", "Paso por referencia (modifica la variable original)", "var Importe: Decimal"],
+                    ["Error(msg, ...)", "Detiene la ejecución y lanza un error con plantilla", "Error('Porcentaje negativo: %1', P);"],
+                    ["Evaluate(Dest, Txt)", "Convierte Txt al tipo de Dest y devuelve true/false", "if Evaluate(Num, '42') then ..."],
+                    ["local procedure", "Procedimiento privado visible solo en esta codeunit", "local procedure Auxiliar()"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Paso por referencia y Evaluate",
-                "code": r'''procedure SumarStock(var Cantidad: Integer; Delta: Integer)
+                "code": r'''// 'var Cantidad' modifica directamente la variable del llamador
+procedure SumarStock(var Cantidad: Integer; Delta: Integer)
 begin
     if Delta < 0 then
         Error('El incremento no puede ser negativo: %1', Delta);
     Cantidad += Delta;
 end;
 
+// Evaluate convierte sin lanzar error si el texto no es un número
 if Evaluate(Numero, '42') then
     Message('Leído: %1', Numero);'''
             },
             {
                 "type": "tip",
-                "text": "Marca los procedimientos auxiliares internos como `local procedure` para mantener limpia la API pública de tu codeunit."
+                "text": "Marca los procedimientos auxiliares internos como `local procedure` para mantener limpia la interfaz pública de tu codeunit."
             }
         ],
         "quiz": {
@@ -607,7 +670,25 @@ check("ParsearEntero convierte ' 75 ' y devuelve defecto con 'abc'",
         "theory": [
             {
                 "type": "p",
-                "text": "AL moderno incluye colecciones genéricas nativas: `List of [Text]` (con `Add`, `Get(1)` **en base 1**, `Contains`, `Count`) y `Dictionary of [Text, Integer]` (`ContainsKey`, `Get`, `Set`, `Keys`, `Count`)."
+                "text": "Para agrupar datos en memoria AL ofrece dos colecciones principales: `List of [Tipo]` (lista ordenada de tamaño dinámico que se recorre con `foreach`) y `Dictionary of [Clave, Valor]` (mapa clave → valor ideal para búsquedas rápidas y conteos). Para comprobar que un valor es distinto de otro en AL se usa el operador `<>`."
+            },
+            {
+                "type": "p",
+                "text": "En un `Dictionary`, el método `Mapa.Get(Clave, Valor)` busca la clave: si existe devuelve `true` y guarda su contenido en la variable `Valor`; si no existe devuelve `false`. Luego `Mapa.Set(Clave, NuevoValor)` inserta la clave o actualiza su valor si ya estaba."
+            },
+            {
+                "type": "table",
+                "headers": ["Colección / Método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["List of [T]", "Lista dinámica en memoria (indexada desde 1)", "Nums: List of [Decimal];"],
+                    ["Lista.Add(x) / AddRange", "Añade uno o varios elementos al final", "Tags.AddRange('AL', 'SQL');"],
+                    ["Lista.Get(1)", "Devuelve el elemento en la posición 1 (el primero)", "Primero := Tags.Get(1);"],
+                    ["foreach x in Lista do", "Recorre cada elemento de la lista sin índices", "foreach T in Tags do ..."],
+                    ["Dictionary of [K, V]", "Asociación clave -> valor sin duplicados de clave", "Mapa: Dictionary of [Text, Integer];"],
+                    ["Mapa.Get(k, v)", "Devuelve true y rellena v si la clave k existe", "if not Mapa.Get(T, Actual) then Actual := 0;"],
+                    ["Mapa.Set(k, v)", "Inserta o sobrescribe el valor asociado a k", "Mapa.Set(T, Actual + 1);"],
+                    ["<>", "Operador distinto de (diferente)", "if Clave <> '' then ..."],
+                ]
             },
             {
                 "type": "code",
@@ -620,15 +701,16 @@ check("ParsearEntero convierte ' 75 ' y devuelve defecto con 'abc'",
 begin
     Tags.AddRange('AL', 'SQL', 'AL');
     foreach T in Tags do begin
+        // Si la clave aún no existe, empezamos el contador en 0
         if not Conteo.Get(T, Actual) then
             Actual := 0;
-        Conteo.Set(T, Actual + 1);
+        Conteo.Set(T, Actual + 1); // Guarda el nuevo conteo
     end;
 end;'''
             },
             {
                 "type": "warn",
-                "text": "Ojo con los índices en AL: `List.Get(1)` devuelve el **primer** elemento (base 1), mientras que `JsonArray.Get(0, Tok)` empieza en **0**."
+                "text": "Ojo con los índices en AL: `List.Get(1)` devuelve el **primer** elemento (base 1), mientras que `JsonArray.Get(0, Tok)` (que verás al final del curso) empieza en **0**."
             }
         ],
         "quiz": {
@@ -750,29 +832,47 @@ check("ContarCodigos normaliza, ignora vacíos y cuenta",
         "theory": [
             {
                 "type": "p",
-                "text": "En Business Central, los objetos personalizados se numeran normalmente entre `50100` y `50149` (o el rango asignado en `app.json`). Toda tabla debe declarar `DataClassification` (RGPD), sus `fields` numerados y al menos una clave primaria `key(PK; ...)` con `Clustered = true`."
+                "text": "En Business Central cada tabla de base de datos se declara en código con un objeto `table`. Los objetos propios se numeran normalmente en el rango `50100..50149` para no chocar con las tablas estándar de Microsoft. Toda tabla indica una `DataClassification` (exigida por privacidad/RGPD, habitualmente `CustomerContent`) y un texto visible `Caption`."
+            },
+            {
+                "type": "p",
+                "text": "Dentro de `fields` defines cada columna con un número único, su nombre y su tipo (`Code[20]`, `Text[100]`, `Integer`, `Decimal`, `Boolean`). En `keys`, la **primera** clave definida es siempre la clave primaria (`PK`), que identifica de forma única cada fila."
+            },
+            {
+                "type": "table",
+                "headers": ["Bloque / Propiedad", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["table ID \"Nombre\"", "Declara una tabla nueva en la base de datos", "table 50100 \"Curso BC\""],
+                    ["DataClassification", "Clasifica la sensibilidad RGPD de los datos", "DataClassification = CustomerContent;"],
+                    ["Caption", "Etiqueta legible que verá el usuario en pantalla", "Caption = 'Código';"],
+                    ["field(n; \"Nom\"; Tipo)", "Define una columna numerada y su tipo de dato", "field(1; \"Codigo\"; Code[20])"],
+                    ["key(PK; \"Campo\")", "Primera clave: clave primaria única de la tabla", "key(PK; \"Codigo\") { Clustered = true; }"],
+                    ["Clustered = true;", "Indica el orden físico de almacenamiento de la PK", "Clustered = true;"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Esqueleto oficial de una tabla AL",
                 "code": r'''table 50100 "Proyecto BC"
 {
-    DataClassification = CustomerContent;
+    DataClassification = CustomerContent; // Requerido por RGPD en Business Central
 
     fields
     {
+        // Cada campo lleva ID único, nombre entre comillas dobles y tipo
         field(1; "Code"; Code[20]) { Caption = 'Código'; }
         field(2; "Description"; Text[100]) { Caption = 'Descripción'; }
     }
     keys
     {
+        // La primera key del bloque es siempre la clave primaria (PK)
         key(PK; "Code") { Clustered = true; }
     }
 }'''
             },
             {
                 "type": "tip",
-                "text": "Al ejecutar este ejercicio, la tabla se crea de verdad en `bc_sandbox.db`. Ábrela en la pestaña «Archivos y API»."
+                "text": "Al ejecutar este ejercicio, la tabla se crea de verdad en `bc_sandbox.db`. Ábrela en la pestaña «Archivos y API» para inspeccionar su estructura y sus filas."
             }
         ],
         "quiz": {
@@ -921,7 +1021,23 @@ check("Inserta en SQLite y Code[20] pasa a mayúsculas ('BC-202')", ok and rec.g
         "theory": [
             {
                 "type": "p",
-                "text": "Una regla de oro en Business Central: la asignación directa (`Rec.Precio := -5;`) NO ejecuta el trigger `OnValidate()`. Para disparar validaciones y recálculos usa siempre `Rec.Validate(Precio, 10);` y `Rec.Insert(true);` (el `true` activa `OnInsert`)."
+                "text": "Un `trigger` es un bloque de código que se dispara automáticamente cuando ocurre algo en una tabla: `OnValidate()` (dentro de un `field`) valida un valor y recalcula campos derivados, mientras que `OnInsert()` (a nivel de tabla) se ejecuta justo antes de guardar una fila nueva. Dentro de la tabla, la variable implícita `Rec` representa siempre el registro actual."
+            },
+            {
+                "type": "p",
+                "text": "Regla de oro en Business Central: asignar directamente (`Rec.\"Precio\" := -5;`) **no** ejecuta `OnValidate()`, y llamar a `Rec.Insert()` sin parámetro **no** ejecuta `OnInsert()`. Para activar las reglas de negocio debes usar `Rec.Validate(\"Precio\", 10);` y `Rec.Insert(true);`."
+            },
+            {
+                "type": "table",
+                "headers": ["Trigger / Método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Rec", "Registro actual dentro de los triggers de una tabla", "Rec.\"Importe\" := 100;"],
+                    ["trigger OnValidate()", "Se ejecuta al validar un campo (reglas y recálculos)", "if Rec.\"Precio\" < 0 then Error('...');"],
+                    ["Rec.Validate(Campo, Val)", "Asigna el valor y dispara su trigger OnValidate()", "Lin.Validate(\"Precio\", 85);"],
+                    ["trigger OnInsert()", "Se ejecuta antes de insertar la fila en la tabla", "Rec.TestField(\"Descripcion\");"],
+                    ["Rec.Insert(true)", "Inserta la fila ejecutando OnInsert() (sin true lo omite)", "Lin.Insert(true);"],
+                    ["Rec.TestField(Campo)", "Lanza error si el campo está vacío o vale 0", "Rec.TestField(\"Descripcion\");"],
+                ]
             },
             {
                 "type": "code",
@@ -930,15 +1046,17 @@ check("Inserta en SQLite y Code[20] pasa a mayúsculas ('BC-202')", ok and rec.g
 {
     trigger OnValidate()
     begin
+        // Impide valores negativos antes de recalcular
         if Rec."Cantidad" < 0 then
             Error('La cantidad no puede ser negativa.');
+        // Recalcula automáticamente el importe de la línea
         Rec."Importe" := Round(Rec."Cantidad" * Rec."Precio", 0.01);
     end;
 }'''
             },
             {
                 "type": "tip",
-                "text": "`Rec.TestField(\"Descripcion\");` detiene la operación con un mensaje estándar si el campo está vacío o vale 0."
+                "text": "Puedes marcar los campos calculados con `Editable = false;` para que el usuario no los edite a mano, y usar `Rec.TestField(\"Descripcion\");` en `OnInsert()` para exigir campos obligatorios."
             }
         ],
         "quiz": {
@@ -1125,7 +1243,22 @@ check("OnInsert exige Descripcion con TestField", empty_desc, "Permitió inserta
         "theory": [
             {
                 "type": "p",
-                "text": "Para añadir campos a una tabla estándar (como `\"Customer\"` o `\"Item\"`), se crea una `tableextension` con campos en tu rango (`50100..50149`) y un prefijo propio (por ejemplo `MYA `) para evitar colisiones con otras extensiones de AppSource."
+                "text": "En Business Central **nunca** modificas directamente las tablas estándar de Microsoft (como `\"Customer\"` o `\"Item\"`), porque una actualización del ERP borraría tus cambios. Para añadir columnas nuevas a una tabla existente declaras un objeto `tableextension` con `extends \"Tabla Base\"`."
+            },
+            {
+                "type": "p",
+                "text": "Los campos que añades en una extensión deben usar tu rango de IDs (`50100..50149`), llevar `Caption` y `DataClassification`, y empezar por un prefijo corto propio (como `MYA ` o `APP `) para no chocar con los nombres de otras extensiones. Igual que en una tabla normal, cada campo puede incluir su propio `trigger OnValidate()` (recuerda envolver entre paréntesis cada condición cuando combines con `or` o `and`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["tableextension ID ... extends", "Añade campos y lógica a una tabla estándar sin tocarla", "tableextension 50100 \"Ext\" extends \"Customer\""],
+                    ["field(50100; \"APP ...\"; Tipo)", "Declara un campo nuevo dentro del rango personalizado", "field(50100; \"APP Puntos\"; Integer)"],
+                    ["Prefijo (APP / MYA)", "Evita colisiones de nombre con otras extensiones", "\"APP Dto. Extra\""],
+                    ["DataClassification", "Clasificación RGPD obligatoria en el campo añadido", "DataClassification = CustomerContent;"],
+                    ["(cond1) or (cond2)", "Combina condiciones booleanas en AL (paréntesis obligatorios)", "if (X < 0) or (X > 30) then Error('...');"],
+                ]
             },
             {
                 "type": "code",
@@ -1134,6 +1267,7 @@ check("OnInsert exige Descripcion con TestField", empty_desc, "Permitió inserta
 {
     fields
     {
+        // ID en rango 50100+ y prefijo propio 'MYA ' para evitar colisiones
         field(50100; "MYA VIP"; Boolean)
         {
             Caption = 'Cliente VIP';
@@ -1144,7 +1278,7 @@ check("OnInsert exige Descripcion con TestField", empty_desc, "Permitió inserta
             },
             {
                 "type": "tip",
-                "text": "Fíjate en la pestaña «Archivos y API»: al ejecutar, la tabla real `Customer` de `bc_sandbox.db` recibe las columnas nuevas automáticamente."
+                "text": "Fíjate en la pestaña «Archivos y API»: al ejecutar, la tabla real `Customer` de `bc_sandbox.db` recibe automáticamente las columnas nuevas y puedes leerlas y modificarlas desde cualquier `Record \"Customer\"`."
             }
         ],
         "quiz": {
@@ -1273,20 +1407,50 @@ check("OnValidate acepta 15 y rechaza 45 (> 30)", bad, "No lanzó Error con desc
         "theory": [
             {
                 "type": "p",
-                "text": "En Business Central las pantallas (`page`) se declaran de forma estructurada: nunca colocas píxeles a mano. Defines `PageType` (`Card`, `List`, `Document`), `SourceTable`, las secciones dentro de `layout { area(Content) { ... } }` y los botones en `actions { area(Processing) { ... } }`."
+                "text": "En Business Central las pantallas (`page`) se declaran describiendo su estructura de datos, sin colocar píxeles a mano. Indicas `PageType` (`Card` para una ficha individual o `List` para una lista de varias filas) y `SourceTable` (la tabla que muestra). Después declaras los campos dentro de `layout { area(Content) { ... } }` y los botones en `actions { area(Processing) { ... } }`."
+            },
+            {
+                "type": "p",
+                "text": "Dentro de `area(Content)` usas `group(General)` para secciones desplegables en una ficha `Card`, o `repeater(...)` para mostrar filas en formato tabla en una `List`. Cada `field(\"Nombre\"; Rec.\"Campo\")` debe llevar `ApplicationArea = All;` (para ser visible) y `ToolTip` (texto de ayuda); en los botones, `Promoted = true;` los destaca en la barra principal."
+            },
+            {
+                "type": "table",
+                "headers": ["Propiedad / Bloque", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["PageType", "Tipo de pantalla: Card (ficha), List (tabla), Document", "PageType = Card;"],
+                    ["SourceTable", "Tabla de base de datos vinculada a la página", "SourceTable = \"Customer\";"],
+                    ["group(Nombre)", "Sección de campos en una ficha Card (FastTab)", "group(General) { ... }"],
+                    ["repeater(Nombre)", "Rejilla de múltiples filas en una página List", "repeater(Lineas) { ... }"],
+                    ["field(\"Nom\"; Rec.\"Campo\")", "Enlaza un control visual con un campo de la tabla", "field(\"Name\"; Rec.\"Name\")"],
+                    ["ApplicationArea = All;", "Hace visible el campo o botón en todas las áreas", "ApplicationArea = All;"],
+                    ["ToolTip / Editable = false;", "Texto de ayuda al pasar el ratón / campo solo lectura", "Editable = false;"],
+                    ["action(Nom) / Promoted", "Botón en actions con trigger OnAction() y destacado", "Promoted = true;"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Reglas obligatorias en una Page moderna",
                 "code": r'''field("Name"; Rec."Name")
 {
+    ApplicationArea = All; // Sin esto el campo puede quedar oculto
+    ToolTip = 'Indica el nombre comercial del cliente.'; // Ayuda contextual
+}
+
+// Dentro de actions { area(Processing) { ... } }:
+action(VerFicha)
+{
+    Caption = 'Ver resumen';
     ApplicationArea = All;
-    ToolTip = 'Indica el nombre comercial del cliente.';
+    Promoted = true; // Destaca el botón en la barra superior
+    trigger OnAction()
+    begin
+        Message(Rec."Name");
+    end;
 }'''
             },
             {
                 "type": "tip",
-                "text": "Sin `ApplicationArea = All;` un campo o acción puede quedar invisible para los usuarios. Pulsa «Ejecutar» para abrir la vista previa estilo Business Central."
+                "text": "Pulsa «Ejecutar» para abrir la vista previa estilo Business Central y ver al instante cómo quedan tus campos y botones."
             }
         ],
         "quiz": {
@@ -1450,7 +1614,23 @@ check("Genera vista previa SVG de Business Central", bool(preview_image and prev
         "theory": [
             {
                 "type": "p",
-                "text": "Una `pageextension` te permite inyectar controles en páginas estándar de Business Central usando anclas: `addafter(\"Name\")`, `addbefore(...)`, `addfirst(General)`, `addlast(Processing)` o ajustar propiedades de un control existente con `modify(\"City\")`."
+                "text": "Igual que `tableextension` añade columnas a una tabla estándar, una `pageextension` te permite inyectar campos y botones nuevos en pantallas estándar de Business Central (como `\"Customer Card\"`) sin tocar el código de Microsoft."
+            },
+            {
+                "type": "p",
+                "text": "Para indicar dónde colocar tus controles nuevos usas **anclas** sobre elementos ya existentes de la página original: `addafter(\"Name\")` los inserta justo debajo de `Name`, `addlast(Processing)` añade un botón al final de las acciones de proceso, y `modify(\"City\")` cambia propiedades de un control existente."
+            },
+            {
+                "type": "table",
+                "headers": ["Directiva", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["pageextension ID ... extends", "Extiende una página estándar existente", "pageextension 50100 \"Ext\" extends \"Customer Card\""],
+                    ["addafter(\"Control\")", "Inserta campos o acciones justo después del control", "addafter(\"Name\") { field(...) }"],
+                    ["addbefore(\"Control\")", "Inserta campos o acciones justo antes del control", "addbefore(\"City\") { field(...) }"],
+                    ["addfirst(Contenedor)", "Inserta al principio de un grupo o área", "addfirst(General) { field(...) }"],
+                    ["addlast(Contenedor)", "Inserta al final de un grupo o área de acciones", "addlast(Processing) { action(...) }"],
+                    ["modify(\"Control\")", "Modifica propiedades de un control ya existente", "modify(\"City\") { Visible = false; }"],
+                ]
             },
             {
                 "type": "code",
@@ -1459,6 +1639,7 @@ check("Genera vista previa SVG de Business Central", bool(preview_image and prev
 {
     layout
     {
+        // Coloca el campo justo debajo del campo estándar "Name"
         addafter("Name")
         {
             field("APP Puntos"; Rec."APP Puntos")
@@ -1585,22 +1766,39 @@ check("Genera vista previa visual de la extensión", bool(preview_image), "Sin v
         "theory": [
             {
                 "type": "p",
-                "text": "En AL no escribes SQL directo: trabajas con variables `Record \"Customer\"`. Aplica filtros con `SetRange` (igualdad o rango) y `SetFilter` (expresiones `>10000`, `<>0`, `Madrid|Sevilla`, `@*norte*`), y recorre resultados con `FindSet()` + `repeat ... until Next() = 0`."
+                "text": "En AL no escribes consultas SQL a mano: declaras una variable `Record \"Customer\"` que representa una consulta y un cursor sobre esa tabla. Primero aplicas filtros con `SetRange` (igualdad exacta o rango) o `SetFilter` (expresiones como `'>=%1'`, `'<>0'` o `'Madrid|Sevilla'`), y luego lees, cuentas o sumas los registros que cumplen esos filtros."
+            },
+            {
+                "type": "p",
+                "text": "Para recorrer varios registros usa siempre el patrón estándar `if Cust.FindSet() then repeat ... until Cust.Next() = 0;` (`FindSet()` carga el conjunto completo para iterar, mientras que `FindFirst()` solo trae la primera fila —equivale a `TOP 1`—). Si solo necesitas contar o sumar un campo numérico, usa `Count()` o `CalcSums(...)` sin necesidad de bucle."
+            },
+            {
+                "type": "table",
+                "headers": ["Método Record", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Reset()", "Limpia todos los filtros previos de la variable Record", "Cust.Reset();"],
+                    ["SetRange(Campo, Val)", "Filtra por igualdad exacta (o entre Min y Max)", "Cust.SetRange(\"City\", 'Madrid');"],
+                    ["SetFilter(Campo, Expr, ...)", "Filtra con operadores (>=, <>, |, *) y %1", "Cust.SetFilter(\"Credit Limit\", '>=%1', 15000);"],
+                    ["Count()", "Devuelve cuántos registros cumplen el filtro actual", "exit(Cust.Count());"],
+                    ["CalcSums(Campo)", "Suma la columna en las filas filtradas y guarda el total en Rec.Campo", "Cust.CalcSums(\"Credit Limit\");"],
+                    ["FindSet() + Next()", "Carga varias filas y avanza de una en una hasta devolver 0", "if Cust.FindSet() then repeat ... until Cust.Next() = 0;"],
+                    ["FindFirst()", "Lee solo el primer registro (TOP 1); no usar para bucles", "if Cust.FindFirst() then ..."],
+                ]
             },
             {
                 "type": "code",
                 "label": "Patrón clásico de lectura Record en AL",
-                "code": r'''Cust.Reset();
-Cust.SetRange("City", 'Madrid');
-Cust.SetRange("Blocked", false);
-if Cust.FindSet() then
+                "code": r'''Cust.Reset();                        // Borra filtros anteriores
+Cust.SetRange("City", 'Madrid');     // Ciudad = 'Madrid'
+Cust.SetRange("Blocked", false);     // Solo clientes activos
+if Cust.FindSet() then               // ¿Hay al menos un resultado?
     repeat
         Total += Cust."Credit Limit";
-    until Cust.Next() = 0;'''
+    until Cust.Next() = 0;           // Avanza hasta que no queden más filas'''
             },
             {
                 "type": "tip",
-                "text": "Para sumar un campo numérico sin bucle, usa `Cust.CalcSums(\"Credit Limit\");` y lee `Cust.\"Credit Limit\"`."
+                "text": "Para sumar un campo numérico sin escribir bucle, llama a `Cust.CalcSums(\"Credit Limit\");` y después lee el resultado directamente en `Cust.\"Credit Limit\"`."
             }
         ],
         "quiz": {
@@ -1715,15 +1913,33 @@ check("ListarClientesGrandes(15000) devuelve Talleres Norte y Logística Iberia"
         "theory": [
             {
                 "type": "p",
-                "text": "Antes de insertar un registro nuevo llama siempre a `Rec.Init();` para restaurar los valores por defecto. Para evitar errores de clave duplicada comprueba `if Rec.Get(Codigo) then ... Modify() else ... Insert()`. Para borrados masivos filtrados usa `DeleteAll()`."
+                "text": "Con una variable `Record` también creas, modificas y borras filas en la base de datos. Para buscar un registro por su clave primaria usa `Rec.Get(Codigo)` (devuelve `true` si existe y lo carga en memoria). Antes de dar de alta un registro nuevo llama siempre a `Rec.Init()` para inicializar sus campos a valores por defecto y evitar arrastrar datos de una lectura anterior."
+            },
+            {
+                "type": "p",
+                "text": "Combinar `if Item.Get(No) then ... Item.Modify() else ... Item.Init(); ... Item.Insert();` implementa un **upsert** limpio (actualiza si ya existe, inserta si es nuevo). Para borrar de golpe todos los registros que cumplen un filtro usa `DeleteAll()`; si necesitas saber cuántos vas a borrar, guarda `Count()` justo antes."
+            },
+            {
+                "type": "table",
+                "headers": ["Método Record", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Rec.Get(PK)", "Busca una fila por su clave primaria y devuelve true/false", "if Item.Get('ART-01') then ..."],
+                    ["Rec.Init()", "Reinicia los campos no clave a sus valores por defecto", "Item.Init();"],
+                    ["Rec.Insert()", "Guarda un registro nuevo en la tabla", "Item.Insert();"],
+                    ["Rec.Modify()", "Guarda los cambios del registro actualmente cargado", "Item.Modify();"],
+                    ["Rec.DeleteAll()", "Elimina todos los registros que cumplen los filtros activos", "Item.DeleteAll();"],
+                    ["Rec.Count()", "Cuenta cuántas filas coinciden (útil antes de DeleteAll)", "Borrados := Item.Count();"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Upsert idiomático en AL",
                 "code": r'''if Item.Get(No) then begin
+    // El artículo ya existe: actualizamos sus datos
     Item."Unit Price" := Precio;
     Item.Modify();
 end else begin
+    // No existe: inicializamos limpio e insertamos
     Item.Init();
     Item."No." := No;
     Item."Description" := Desc;
@@ -1733,7 +1949,7 @@ end;'''
             },
             {
                 "type": "warn",
-                "text": "Nunca llames a `Rec.DeleteAll()` sin comprobar antes que has aplicado los filtros `SetRange` / `SetFilter` adecuados."
+                "text": "Nunca llames a `Rec.DeleteAll()` sin comprobar antes que has aplicado los filtros `SetRange` / `SetFilter` adecuados, o vaciarías la tabla entera."
             }
         ],
         "quiz": {
@@ -1881,28 +2097,45 @@ check("PurgarBloqueadosSinStock borra bloqueados con stock 0 y respeta activos",
         "theory": [
             {
                 "type": "p",
-                "text": "Los eventos son el pilar de la arquitectura extensible de Business Central. Una codeunit expone un punto de extensión vacío anotado con `[IntegrationEvent(false, false)]`, y cualquier otra codeunit reacciona con `[EventSubscriber(ObjectType::Codeunit, Codeunit::\"...\", 'OnBefore...', '', false, false)]`."
+                "text": "Los eventos permiten que una extensión personalice el comportamiento de otra codeunit sin editar su código (patrón publicación/suscripción). El **publicador** declara un procedimiento vacío anotado con `[IntegrationEvent(false, false)]` —su cuerpo `begin end;` siempre va vacío porque solo define la firma— y lo llama en el punto donde quiere permitir personalización."
+            },
+            {
+                "type": "p",
+                "text": "En otra codeunit, cualquier **suscriptor** anotado con `[EventSubscriber(...)]` se ejecuta automáticamente cuando se dispara ese evento. Con el patrón `IsHandled`, el publicador pasa `var IsHandled: Boolean` (y parámetros de salida por referencia como `var Coste: Decimal`): si el suscriptor resuelve el caso, pone `IsHandled := true;` y el publicador hace `if IsHandled then exit(Coste);` para saltarse la lógica estándar."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["[IntegrationEvent(false, false)]", "Declara un punto de extensión (cuerpo siempre vacío)", "[IntegrationEvent(false, false)] local procedure OnBefore..."],
+                    ["[EventSubscriber(...)]", "Conecta un procedimiento a un evento de otro objeto", "[EventSubscriber(ObjectType::Codeunit, Codeunit::\"Motor\", 'OnBefore...', '', false, false)]"],
+                    ["var Coste: Decimal", "Parámetro por referencia que el suscriptor puede modificar", "Coste := 0;"],
+                    ["var IsHandled: Boolean", "Bandera para avisar al publicador de que el caso ya está resuelto", "IsHandled := true;"],
+                    ["if IsHandled then exit(...)", "Evita que el publicador ejecute la tarifa o lógica por defecto", "if IsHandled then exit(Coste);"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Patrón IsHandled en Business Central",
-                "code": r'''[IntegrationEvent(false, false)]
+                "code": r'''// 1. Publicador: firma vacía que dispara el evento
+[IntegrationEvent(false, false)]
 local procedure OnBeforeCalcularEnvio(Importe: Decimal; var Coste: Decimal; var IsHandled: Boolean)
 begin
 end;
 
+// 2. Suscriptor (en otra codeunit): intercepta y sustituye el cálculo
 [EventSubscriber(ObjectType::Codeunit, Codeunit::"Motor Envios", 'OnBeforeCalcularEnvio', '', false, false)]
 local procedure EnvioGratisVip(Importe: Decimal; var Coste: Decimal; var IsHandled: Boolean)
 begin
     if Importe >= 100 then begin
         Coste := 0;
-        IsHandled := true;
+        IsHandled := true; // Indica al publicador que no aplique la tarifa estándar
     end;
 end;'''
             },
             {
                 "type": "tip",
-                "text": "Si el suscriptor cambia `IsHandled := true;`, el publicador debe comprobar `if IsHandled then exit(Coste);` para no sobrescribir la lógica personalizada."
+                "text": "Si el suscriptor cambia `IsHandled := true;`, el publicador debe comprobar `if IsHandled then exit(Coste);` justo después de llamar al evento para no sobrescribir el resultado."
             }
         ],
         "quiz": {
@@ -2025,25 +2258,42 @@ check("Socio con pedido de 20 EUR activa envío gratis (0) vía evento",
         "theory": [
             {
                 "type": "p",
-                "text": "Las integraciones modernas de Business Central usan `HttpClient`, `HttpResponseMessage`, `JsonArray`, `JsonObject` y `JsonToken`. Recuerda que los índices de `JsonArray` empiezan en **0** (o recórrelo limpiamente con `foreach Tok in JArr do`)."
+                "text": "Para conectar Business Central con APIs REST externas, AL incluye tipos nativos de HTTP y JSON. Con `HttpClient.Get(Url, Resp)` lanzas la petición y recibes un `HttpResponseMessage`; siempre comprueba `Resp.IsSuccessStatusCode()` antes de leer el cuerpo de texto con `Resp.Content().ReadAs(Body)`."
+            },
+            {
+                "type": "p",
+                "text": "Cuando la API devuelve una lista JSON (`[ {...}, {...} ]`), la cargas con `JArr.ReadFrom(Body)` en un `JsonArray` (sus índices empiezan en **0**, aunque lo más cómodo es recorrerlo con `foreach Tok in JArr do`). Cada elemento llega como `JsonToken`: lo conviertes a objeto con `Tok.AsObject()`, extraes cada clave con `JObj.Get('clave', ValTok)` y lees el tipo final con `.AsValue().AsText()` o `.AsInteger()`."
+            },
+            {
+                "type": "table",
+                "headers": ["Tipo / Método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Client.Get(Url, Resp)", "Lanza una petición HTTP GET y rellena Resp", "Client.Get(Url, Resp);"],
+                    ["Resp.IsSuccessStatusCode()", "Devuelve true si el código HTTP es 2xx (200, 201...)", "if not Resp.IsSuccessStatusCode() then Error(...);"],
+                    ["Resp.Content().ReadAs(Body)", "Lee el cuerpo de la respuesta y lo guarda en Body", "Resp.Content().ReadAs(Body);"],
+                    ["JArr.ReadFrom(Body)", "Parsea un texto JSON de lista en un JsonArray (base 0)", "JArr.ReadFrom(Body);"],
+                    ["Tok.AsObject()", "Convierte un JsonToken en un JsonObject", "JObj := Tok.AsObject();"],
+                    ["JObj.Get('clave', ValTok)", "Extrae el campo JSON en un JsonToken", "JObj.Get('titulo', ValTok);"],
+                    ["ValTok.AsValue().AsText()", "Lee el valor final como Text (o AsInteger() para enteros)", "Titulo := ValTok.AsValue().AsText();"],
+                ]
             },
             {
                 "type": "code",
                 "label": "GET HTTP + leer propiedades JSON en AL",
-                "code": r'''Client.Get(Url, Resp);
-if not Resp.IsSuccessStatusCode() then
+                "code": r'''Client.Get(Url, Resp);                       // Petición HTTP GET
+if not Resp.IsSuccessStatusCode() then       // Verifica estado 2xx
     Error('Error HTTP %1', Resp.HttpStatusCode());
-Resp.Content().ReadAs(Body);
-JArr.ReadFrom(Body);
+Resp.Content().ReadAs(Body);                 // Extrae el texto JSON
+JArr.ReadFrom(Body);                         // Parsea la lista JSON
 foreach Tok in JArr do begin
-    JObj := Tok.AsObject();
-    JObj.Get('titulo', ValTok);
-    Titulo := ValTok.AsValue().AsText();
+    JObj := Tok.AsObject();                  // Cada elemento es un objeto JSON
+    JObj.Get('titulo', ValTok);              // Lee la propiedad 'titulo'
+    Titulo := ValTok.AsValue().AsText();     // Convierte a Text (o AsInteger())
 end;'''
             },
             {
                 "type": "tip",
-                "text": "Haz la sincronización **idempotente**: si `Libro.Get(Id)` existe haz `Modify()`, si no `Insert()`. Así puedes ejecutarla varias veces sin duplicados."
+                "text": "Haz la sincronización **idempotente**: si `Libro.Get(Id)` existe haz `Modify()`, y si no `Init()` + `Insert()`. Así puedes ejecutar el proceso varias veces sin crear duplicados."
             }
         ],
         "quiz": {

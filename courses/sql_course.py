@@ -100,19 +100,38 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "Evita `SELECT *` en producción: indica solo las columnas que necesitas. Usa `AS` para renombrar columnas, `ORDER BY col DESC` para ordenar descendente y `LIMIT N` para quedarte con el top N."
+                "text": "En SQL los datos viven en **tablas** formadas por filas (registros) y columnas (campos). Con `SELECT` eliges qué columnas quieres ver y con `FROM` indicas la tabla. Evita `SELECT *` cuando no necesites todo: pedir solo las columnas exactas hace la consulta más clara y rápida."
+            },
+            {
+                "type": "p",
+                "text": "Las cláusulas deben ir siempre en orden fijo: `SELECT` -> `FROM` -> `ORDER BY` -> `LIMIT`. Puedes renombrar cualquier columna en el resultado con `AS`, ordenar de mayor a menor con `DESC` (o `ASC` de menor a mayor) y quedarte con las primeras filas con `LIMIT`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["SELECT col1, col2", "Elige las columnas exactas que aparecerán en el resultado", "SELECT nombre, precio"],
+                    ["AS alias", "Renombra una columna solo para la salida de la consulta", "precio AS precio_eur"],
+                    ["FROM tabla", "Indica de qué tabla se leen las filas", "FROM productos"],
+                    ["ORDER BY col DESC", "Ordena los resultados (ASC ascendente, DESC descendente)", "ORDER BY precio DESC"],
+                    ["LIMIT N", "Recorta el resultado a las N primeras filas", "LIMIT 3"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Top 3 productos más caros",
-                "code": r'''SELECT nombre, precio
+                "code": r'''-- 1. Elegimos solo las columnas que queremos mostrar
+SELECT nombre, precio
+-- 2. Indicamos la tabla origen
 FROM productos
+-- 3. Ordenamos del precio más alto al más bajo
 ORDER BY precio DESC
+-- 4. Nos quedamos solo con los 3 primeros
 LIMIT 3;'''
             },
             {
                 "type": "tip",
-                "text": "Abre la pestaña «Archivos y API» para ver todas las filas iniciales de `tienda.db`."
+                "text": "Abre la pestaña «Archivos y API» para ver las tablas y filas iniciales de `tienda.db` antes de escribir tu consulta."
             }
         ],
         "quiz": {
@@ -165,20 +184,37 @@ check("Top 3 correcto: Monitor 27 UHD (299), Auriculares Studio (129), Teclado M
         "theory": [
             {
                 "type": "p",
-                "text": "`WHERE` filtra filas antes de ordenar. Recuerda que `AND` tiene mayor precedencia que `OR`: siempre que mezcles ambos, usa paréntesis explícitos."
+                "text": "`WHERE` va justo después de `FROM` y filtra las filas antes de ordenarlas: solo pasan las que cumplen la condición. Puedes comparar números, fechas o textos con `=`, `!=`, `<`, `<=`, `>` y `>=`."
+            },
+            {
+                "type": "p",
+                "text": "Para combinar varias condiciones usa `AND` (deben cumplirse todas) y `OR` (basta con que se cumpla una). Como `AND` tiene prioridad sobre `OR`, siempre que mezcles ambos pon paréntesis para dejar claro qué va junto."
+            },
+            {
+                "type": "table",
+                "headers": ["Operador", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["WHERE", "Filtra filas antes de ordenar o limitar", "WHERE stock > 0"],
+                    ["=, !=, <, <=, >, >=", "Comparan valores numéricos, textos o fechas", "precio <= 100"],
+                    ["AND", "Exige que se cumplan ambas condiciones a la vez", "stock > 0 AND precio <= 100"],
+                    ["OR", "Deja pasar la fila si se cumple al menos una condición", "categoria = 'audio' OR precio < 40"],
+                    ["( ... )", "Agrupa condiciones para controlar la prioridad de AND y OR", "stock > 0 AND (categoria = 'audio' OR categoria = 'perifericos')"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Filtrar por categoría y stock disponible",
                 "code": r'''SELECT nombre, precio, stock
 FROM productos
+-- Primero exige stock positivo y, además, una de las dos categorías
 WHERE stock > 0
   AND (categoria = 'perifericos' OR categoria = 'audio')
+-- Ordena de menor a mayor precio (ASC es el valor por defecto)
 ORDER BY precio ASC;'''
             },
             {
                 "type": "warn",
-                "text": "En SQL las cadenas de texto van entre comillas simples (`'Madrid'`), nunca dobles."
+                "text": "En SQL los textos van siempre entre comillas simples (`'Madrid'`), nunca dobles, y los números se escriben sin comillas."
             }
         ],
         "quiz": {
@@ -231,20 +267,38 @@ check("Excluye Hub USB-C (stock 0) y >100, ordenados por precio ASC",
         "theory": [
             {
                 "type": "p",
-                "text": "`IN ('Madrid', 'Valencia')` reemplaza varios `OR` repetitivos; `BETWEEN a AND b` incluye ambos extremos; `LIKE '%USB%'` busca subcadenas (`%` = cualquier texto, `_` = 1 carácter)."
+                "text": "Cuando tienes que comprobar varios valores posibles o rangos, encadenar muchos `OR` y `>=` ensucia la consulta. SQL ofrece atajos mucho más legibles: `IN` para listas de valores, `BETWEEN` para rangos inclusivos y `LIKE` para buscar patrones de texto."
+            },
+            {
+                "type": "p",
+                "text": "Además, si una columna repite valores (como la ciudad de varios clientes) y solo quieres ver cada valor una vez, coloca `DISTINCT` justo después de `SELECT`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["IN (a, b, ...)", "Comprueba si el valor coincide con alguno de la lista", "ciudad IN ('Madrid', 'Valencia')"],
+                    ["BETWEEN a AND b", "Filtra un rango inclusivo (>= a y <= b); sirve para números y fechas ISO", "alta BETWEEN '2025-01-01' AND '2025-12-31'"],
+                    ["LIKE 'patron'", "Busca texto con comodines: % (cualquier texto) y _ (1 carácter)", "nombre LIKE '%USB%'"],
+                    ["SELECT DISTINCT", "Elimina filas repetidas en el resultado", "SELECT DISTINCT ciudad FROM clientes"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Uso de IN y LIKE",
+                "label": "Uso de IN, BETWEEN y LIKE",
                 "code": r'''SELECT nombre, ciudad
 FROM clientes
+-- Equivalente a ciudad = 'Madrid' OR ciudad = 'Bilbao'
 WHERE ciudad IN ('Madrid', 'Bilbao')
+  -- %a% coincide con cualquier nombre que contenga la letra 'a'
   AND nombre LIKE '%a%'
-ORDER BY nombre;'''
+  -- Las fechas en formato 'AAAA-MM-DD' se comparan directamente con BETWEEN
+  AND alta BETWEEN '2025-01-01' AND '2026-12-31'
+ORDER BY nombre ASC;'''
             },
             {
                 "type": "tip",
-                "text": "`SELECT DISTINCT ciudad FROM clientes ORDER BY ciudad;` devuelve cada ciudad una sola vez."
+                "text": "Con `SELECT DISTINCT ciudad FROM clientes ORDER BY ciudad;` obtienes la lista de ciudades únicas ordenadas alfabéticamente."
             }
         ],
         "quiz": {
@@ -298,20 +352,38 @@ check("Devuelve Elena Ruiz (Madrid) y Marta Soler (Valencia)",
         "theory": [
             {
                 "type": "p",
-                "text": "Las funciones agregadas colapsan múltiples filas en un valor único: `COUNT(*)` cuenta filas, `SUM(col)` suma, `AVG(col)` calcula la media y `MIN`/`MAX` hallan extremos. Usa `ROUND(valor, 2)` para redondear."
+                "text": "Las **funciones agregadas** toman muchas filas y las resumen en un único valor: cuántos pedidos hay, cuánto suman en total o cuál es el importe medio. Si no usas `GROUP BY`, la consulta devuelve siempre una sola fila con las métricas de toda la tabla (o de las filas que pasaron el `WHERE`)."
+            },
+            {
+                "type": "p",
+                "text": "Acompaña siempre estas funciones con `ROUND(valor, 2)` para evitar decimales largos y con un alias `AS` para dar un nombre limpio a cada columna calculada."
+            },
+            {
+                "type": "table",
+                "headers": ["Función", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["COUNT(*)", "Cuenta todas las filas, aunque alguna columna sea NULL", "COUNT(*) AS num_pedidos"],
+                    ["COUNT(col)", "Cuenta solo las filas donde esa columna no es NULL", "COUNT(total) AS con_importe"],
+                    ["SUM(col)", "Suma todos los valores numéricos de la columna", "SUM(total)"],
+                    ["AVG(col)", "Calcula la media aritmética de la columna", "AVG(total)"],
+                    ["MIN(col) / MAX(col)", "Devuelve el valor mínimo o máximo de la columna", "MAX(precio)"],
+                    ["ROUND(valor, n)", "Redondea un número a n decimales", "ROUND(AVG(total), 2) AS ticket_medio"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Resumen de pedidos pagados",
-                "code": r'''SELECT COUNT(*) AS num_pedidos,
+                "code": r'''-- Cada función colapsa todas las filas filtradas en un único número
+SELECT COUNT(*) AS num_pedidos,
        ROUND(SUM(total), 2) AS facturacion,
        ROUND(AVG(total), 2) AS ticket_medio
 FROM pedidos
+-- WHERE se aplica antes de contar, sumar o promediar
 WHERE pagado = 1;'''
             },
             {
                 "type": "tip",
-                "text": "Pon siempre alias claros con `AS` para que los nombres de columna sean legibles."
+                "text": "Recuerda la diferencia clave: `COUNT(*)` cuenta filas completas, mientras que `COUNT(columna)` ignora las celdas vacías (`NULL`)."
             }
         ],
         "quiz": {
@@ -365,19 +437,35 @@ check("5 pedidos pagados, facturacion=798.0, ticket_medio=159.6",
         "theory": [
             {
                 "type": "p",
-                "text": "`GROUP BY columna` divide la tabla en grupos y aplica `COUNT`, `SUM` o `AVG` sobre cada grupo por separado. Toda columna del `SELECT` que no esté dentro de una función agregada debe ir en `GROUP BY`."
+                "text": "Sin `GROUP BY`, funciones como `COUNT` o `SUM` devuelven una única fila para toda la tabla. Cuando añades `GROUP BY columna`, SQL divide las filas en bloques con el mismo valor (por ejemplo, una fila por categoría o por ciudad) y calcula las métricas dentro de cada bloque por separado."
+            },
+            {
+                "type": "p",
+                "text": "Regla de oro: toda columna que pongas en `SELECT` fuera de una función agregada debe aparecer también en `GROUP BY`. Además, dentro de `SUM(...)` puedes escribir operaciones entre columnas, como `SUM(precio * stock)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula / patrón", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["GROUP BY col", "Agrupa las filas que comparten valor en esa columna", "GROUP BY categoria"],
+                    ["SUM(a * b)", "Multiplica fila a fila y suma el resultado de cada grupo", "ROUND(SUM(precio * stock), 2)"],
+                    ["ORDER BY c1 DESC, c2 ASC", "Ordena por la primera columna y desempata con la segunda", "ORDER BY total_clientes DESC, ciudad ASC"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Clientes por ciudad",
-                "code": r'''SELECT ciudad, COUNT(*) AS total_clientes
+                "code": r'''-- 'ciudad' está fuera de COUNT(*), así que debe ir en GROUP BY
+SELECT ciudad, COUNT(*) AS total_clientes
 FROM clientes
+-- Forma un grupo por cada ciudad distinta
 GROUP BY ciudad
+-- Ordena por número de clientes y, en empate, alfabéticamente
 ORDER BY total_clientes DESC, ciudad ASC;'''
             },
             {
                 "type": "tip",
-                "text": "Puedes sumar expresiones dentro de `SUM(...)`, por ejemplo `SUM(precio * stock)` para calcular el valor del inventario."
+                "text": "Puedes usar el alias creado en el `SELECT` (como `total_clientes` o `valor_stock`) directamente en el `ORDER BY`."
             }
         ],
         "quiz": {
@@ -436,21 +524,39 @@ check("Totales por categoría ordenados por valor_stock DESC", rows == expected,
         "theory": [
             {
                 "type": "p",
-                "text": "Si quieres filtrar por el resultado de `COUNT(*)` o `SUM(total)`, `WHERE` no sirve porque se ejecuta antes de agrupar. Para eso existe `HAVING`, que va justo después de `GROUP BY`."
+                "text": "Una duda muy común es cómo filtrar por el resultado de un `COUNT(*)` o un `SUM(total)`. No puedes hacerlo en `WHERE` porque `WHERE` se ejecuta antes de agrupar, cuando esos totales todavía no existen."
+            },
+            {
+                "type": "p",
+                "text": "Para filtrar grupos ya calculados existe `HAVING`, que va justo después de `GROUP BY`. El motor procesa la consulta en este orden: `WHERE` -> `GROUP BY` -> `HAVING` -> `ORDER BY`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula", "Cuándo actúa", "Ejemplo"],
+                "rows": [
+                    ["WHERE", "Antes de agrupar: descarta filas individuales", "WHERE pagado = 1"],
+                    ["GROUP BY", "Forma los grupos con las filas que pasaron el WHERE", "GROUP BY cliente_id"],
+                    ["HAVING", "Después de agrupar: filtra grupos por funciones agregadas", "HAVING SUM(total) >= 150"],
+                    ["ORDER BY", "Al final: ordena los grupos que superaron el HAVING", "ORDER BY gasto DESC"],
+                ]
             },
             {
                 "type": "code",
                 "label": "WHERE antes + HAVING después de GROUP BY",
                 "code": r'''SELECT cliente_id, COUNT(*) AS num_pedidos, ROUND(SUM(total), 2) AS gasto
 FROM pedidos
+-- 1. Primero nos quedamos solo con pedidos pagados (filas individuales)
 WHERE pagado = 1
+-- 2. Agrupamos esos pedidos por cliente
 GROUP BY cliente_id
+-- 3. Descartamos los clientes cuyo gasto total no llega a 150
 HAVING SUM(total) >= 150
+-- 4. Ordenamos de mayor a menor gasto
 ORDER BY gasto DESC;'''
             },
             {
                 "type": "tip",
-                "text": "Regla rápida: filtra siempre todo lo que puedas en `WHERE` primero, y deja en `HAVING` solo condiciones sobre agregados (`COUNT`, `SUM`, `AVG`)."
+                "text": "Regla práctica: filtra en `WHERE` todo lo que dependa de una fila individual (como `pagado = 1`) y deja en `HAVING` solo condiciones sobre agregados (`COUNT`, `SUM`, `AVG`)."
             }
         ],
         "quiz": {
@@ -504,20 +610,36 @@ check("Devuelve cliente 1 (497.0) y cliente 3 (168.5)",
         "theory": [
             {
                 "type": "p",
-                "text": "`INNER JOIN` (o simplemente `JOIN`) devuelve solo las filas que tienen coincidencia en ambas tablas según la condición `ON`. Usa alias cortos (`c`, `p`) para evitar ambigüedades."
+                "text": "En una base de datos relacional la información se reparte en varias tablas conectadas por identificadores: cada fila de `pedidos` guarda un `cliente_id` (clave foránea) que apunta al `id` de la tabla `clientes`. Para juntar columnas de ambas tablas en un solo resultado se usa `INNER JOIN` (o simplemente `JOIN`)."
+            },
+            {
+                "type": "p",
+                "text": "`INNER JOIN` devuelve únicamente las filas que tienen coincidencia en ambas tablas según la condición `ON`. Conviene dar un alias corto a cada tabla (`clientes c`, `pedidos p`) para escribir `c.nombre` o `p.id` sin ambigüedad cuando ambas tienen una columna llamada `id`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["INNER JOIN tabla alias", "Cruza dos tablas conservando solo filas con pareja en ambas", "INNER JOIN pedidos p"],
+                    ["ON condicion", "Indica qué columnas enlazan las filas de las dos tablas", "ON p.cliente_id = c.id"],
+                    ["Alias de tabla (c, p)", "Acorta los nombres y evita choques entre columnas iguales (como id)", "c.nombre, COUNT(p.id)"],
+                    ["JOIN + GROUP BY", "Permite contar o sumar pedidos agrupados por cada cliente", "GROUP BY c.id, c.nombre"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Pedidos pagados con nombre del cliente",
-                "code": r'''SELECT p.id, c.nombre, p.fecha, p.total
+                "code": r'''-- Usamos alias p (pedidos) y c (clientes) para distinguir p.id de c.id
+SELECT p.id, c.nombre, p.fecha, p.total
 FROM pedidos p
+-- Empareja cada pedido con el cliente cuyo id coincide con cliente_id
 INNER JOIN clientes c ON c.id = p.cliente_id
 WHERE p.pagado = 1
 ORDER BY p.total DESC;'''
             },
             {
                 "type": "warn",
-                "text": "Nunca olvides la cláusula `ON`: sin ella generas un producto cartesiano (todas las filas × todas las filas)."
+                "text": "Nunca olvides la cláusula `ON`: sin ella SQL cruza cada fila con todas las de la otra tabla (producto cartesiano). Y si agrupas tras un `JOIN`, incluye `c.id, c.nombre` en el `GROUP BY`."
             }
         ],
         "quiz": {
@@ -578,22 +700,39 @@ check("Ranking de gasto pagado por cliente correcto", rows == expected, f"Obteni
         "theory": [
             {
                 "type": "p",
-                "text": "`LEFT JOIN` conserva siempre todas las filas de la tabla izquierda. Si no hay coincidencia a la derecha, las columnas derechas valen `NULL` — ideal para listar clientes sin pedidos (`WHERE p.id IS NULL`) o mostrar `0` con `COALESCE(SUM(p.total), 0)`."
+                "text": "Con `INNER JOIN`, un cliente que nunca haya comprado desaparece del resultado. Si quieres conservar siempre **todas** las filas de la tabla izquierda (`FROM clientes c`), usa `LEFT JOIN`: cuando no haya coincidencia en `pedidos`, SQL rellena las columnas de la derecha con `NULL` (ausencia de valor)."
+            },
+            {
+                "type": "p",
+                "text": "Ese `NULL` es muy útil para dos cosas: detectar ausencias con `IS NULL` (nunca uses `= NULL`) o sustituir el `NULL` que devuelve `SUM(p.total)` por un `0` usando `COALESCE(SUM(p.total), 0)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula / función", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["LEFT JOIN", "Mantiene todas las filas de la tabla izquierda; pone NULL si no hay pareja", "LEFT JOIN pedidos p ON p.cliente_id = c.id"],
+                    ["IS NULL / IS NOT NULL", "Comprueba si un valor falta (en SQL = NULL siempre falla)", "WHERE p.id IS NULL"],
+                    ["COALESCE(a, b)", "Devuelve el primer valor que no sea NULL (cambia NULL por 0)", "ROUND(COALESCE(SUM(p.total), 0), 2)"],
+                    ["Filtro dentro de ON", "Filtra la tabla derecha sin eliminar filas sin pareja de la izquierda", "ON p.cliente_id = c.id AND p.pagado = 1"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Todos los clientes con su total (0 si no compraron)",
                 "code": r'''SELECT c.nombre,
+       -- COUNT(p.id) ignora NULL y devuelve 0 si el cliente no tiene pedidos
        COUNT(p.id) AS num_pedidos,
+       -- COALESCE convierte el NULL de SUM() en 0 antes de redondear
        ROUND(COALESCE(SUM(p.total), 0), 2) AS gasto
 FROM clientes c
+-- El filtro p.pagado = 1 va en ON para no perder clientes sin pedidos
 LEFT JOIN pedidos p ON p.cliente_id = c.id AND p.pagado = 1
 GROUP BY c.id, c.nombre
 ORDER BY gasto DESC, c.nombre ASC;'''
             },
             {
                 "type": "warn",
-                "text": "Pon `AND p.pagado = 1` dentro del `ON` del `LEFT JOIN`, NO en el `WHERE` (si lo pones en `WHERE`, eliminas los clientes sin pedidos y conviertes el `LEFT JOIN` en `INNER JOIN`)."
+                "text": "Pon `AND p.pagado = 1` dentro del `ON` del `LEFT JOIN`, NO en el `WHERE`. En los clientes sin pedidos `p.pagado` vale `NULL`, y un `WHERE p.pagado = 1` los descartaría convirtiendo el `LEFT JOIN` en un `INNER JOIN`."
             }
         ],
         "quiz": {
@@ -648,22 +787,37 @@ check("Incluye los 5 clientes (Lucía Mora con 0.0)",
         "theory": [
             {
                 "type": "p",
-                "text": "Una **subconsulta** permite usar el resultado de un `SELECT` dentro de otro (por ejemplo `WHERE precio > (SELECT AVG(precio) FROM productos)`). Las **CTE** (`WITH nombre AS (...)`) dan nombre a pasos intermedios para leer la consulta de arriba abajo."
+                "text": "A veces necesitas comparar cada fila contra un dato calculado por otra consulta (por ejemplo, el precio medio de toda la tabla). Para eso sirve una **subconsulta**: un `SELECT` entre paréntesis incrustado dentro de otro, como `WHERE precio > (SELECT AVG(precio) FROM productos)`."
+            },
+            {
+                "type": "p",
+                "text": "Cuando una consulta tiene varios pasos, las **CTE** (`Common Table Expression`, escritas con `WITH nombre AS (...)`) permiten definir un resultado temporal con nombre arriba del todo y leer la consulta de arriba abajo como si fuera una tabla normal."
+            },
+            {
+                "type": "table",
+                "headers": ["Técnica", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Subconsulta en WHERE", "Calcula un valor dinámico dentro de otra consulta sin fijarlo a mano", "WHERE precio > (SELECT AVG(precio) FROM productos)"],
+                    ["WITH nombre AS (...)", "Define una tabla temporal (CTE) que solo existe durante esta consulta", "WITH media AS (SELECT AVG(precio) AS precio_medio FROM productos)"],
+                    ["JOIN con la CTE", "Combina la tabla real con el resultado nombrado en el WITH", "FROM productos p JOIN media m ON p.precio > m.precio_medio"],
+                ]
             },
             {
                 "type": "code",
                 "label": "CTE limpia con WITH",
-                "code": r'''WITH media AS (
+                "code": r'''-- 1. Calculamos la media una sola vez en una tabla temporal llamada 'media'
+WITH media AS (
     SELECT AVG(precio) AS precio_medio FROM productos
 )
+-- 2. Cruzamos productos con la CTE quedándonos con los que superan la media
 SELECT p.nombre, p.precio
-FROM productos p, media m
-WHERE p.precio > m.precio_medio
+FROM productos p
+JOIN media m ON p.precio > m.precio_medio
 ORDER BY p.precio DESC;'''
             },
             {
                 "type": "tip",
-                "text": "Las CTEs hacen que consultas analíticas largas sean mucho más fáciles de mantener que subconsultas anidadas."
+                "text": "Una CTE no crea ninguna tabla permanente en disco: solo vive mientras se ejecuta la consulta y hace mucho más fácil leer y depurar consultas largas."
             }
         ],
         "quiz": {
@@ -719,23 +873,40 @@ check("Devuelve Monitor 27 UHD (299.0) y Auriculares Studio (129.0)",
         "theory": [
             {
                 "type": "p",
-                "text": "Las sentencias DML modifican el estado real de la base de datos: `INSERT INTO tabla (cols) VALUES (...)`, `UPDATE tabla SET col = valor WHERE ...` y `DELETE FROM tabla WHERE ...`."
+                "text": "Hasta ahora solo has leído datos con `SELECT`. Las sentencias **DML** (Data Manipulation Language) modifican el contenido real de las tablas: `INSERT` añade filas nuevas, `UPDATE` cambia columnas en filas existentes y `DELETE` elimina filas."
+            },
+            {
+                "type": "p",
+                "text": "Puedes encadenar varias sentencias en un mismo script separándolas con punto y coma (`;`). El orden importa: si insertas un producto antes de un `UPDATE`, ese producto nuevo también recibirá la actualización si cumple el `WHERE`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sentencia", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["INSERT INTO ... VALUES", "Inserta una o varias filas nuevas indicando columnas y valores", "INSERT INTO productos (id, nombre, categoria, precio, stock) VALUES (7, 'Webcam', 'perifericos', 80.0, 10)"],
+                    ["UPDATE ... SET ... WHERE", "Modifica columnas en las filas que cumplan el WHERE", "UPDATE productos SET precio = ROUND(precio * 1.10, 2) WHERE categoria = 'audio'"],
+                    ["DELETE FROM ... WHERE", "Borra únicamente las filas que cumplan el WHERE", "DELETE FROM productos WHERE stock = 0"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Alta, subida del 10 % y borrado filtrado",
-                "code": r'''INSERT INTO productos (id, nombre, categoria, precio, stock)
+                "code": r'''-- 1. Alta de un nuevo producto indicando las columnas explícitamente
+INSERT INTO productos (id, nombre, categoria, precio, stock)
 VALUES (7, 'Webcam 4K', 'perifericos', 89.00, 10);
 
+-- 2. Subida del 10 % solo a la categoría 'audio' (usa el precio actual)
 UPDATE productos
 SET precio = ROUND(precio * 1.10, 2)
 WHERE categoria = 'audio';
 
-DELETE FROM productos WHERE stock = 0;'''
+-- 3. Borrado solo de los artículos sin unidades en almacén
+DELETE FROM productos
+WHERE stock = 0;'''
             },
             {
                 "type": "warn",
-                "text": "Un `UPDATE` o `DELETE` sin `WHERE` afecta a **todas** las filas de la tabla. Haz primero un `SELECT` con el mismo `WHERE` para comprobar qué filas tocará."
+                "text": "Un `UPDATE` o `DELETE` sin cláusula `WHERE` modifica o borra **todas** las filas de la tabla. En proyectos reales conviene lanzar antes un `SELECT` con el mismo `WHERE` para verificar qué filas afectará."
             }
         ],
         "quiz": {
@@ -798,21 +969,42 @@ check("Productos con stock 0 eliminados", zero == 0, f"Quedan {zero} con stock 0
         "theory": [
             {
                 "type": "p",
-                "text": "Las restricciones DDL hacen que la propia base de datos rechace datos corruptos antes de guardarlos: `PRIMARY KEY`, `NOT NULL`, `UNIQUE`, `CHECK (precio >= 0)` y `DEFAULT`."
+                "text": "Con `CREATE TABLE` (sentencia **DDL**, Data Definition Language) defines la estructura de una tabla: el nombre de cada columna, su tipo (`INTEGER` para enteros, `REAL` para decimales, `TEXT` para cadenas) y sus **restricciones**."
+            },
+            {
+                "type": "p",
+                "text": "Las restricciones hacen que sea la propia base de datos quien bloquee datos inválidos (como códigos duplicados o descuentos fuera de rango) antes de guardarlos. Además, si una columna tiene `AUTOINCREMENT` o `DEFAULT`, puedes omitirla al hacer `INSERT`."
+            },
+            {
+                "type": "table",
+                "headers": ["Restricción", "Qué garantiza", "Ejemplo"],
+                "rows": [
+                    ["PRIMARY KEY", "Identifica de forma única cada fila (AUTOINCREMENT genera el id solo)", "id INTEGER PRIMARY KEY AUTOINCREMENT"],
+                    ["NOT NULL", "Impide dejar la columna vacía (NULL)", "codigo TEXT NOT NULL"],
+                    ["UNIQUE", "Prohíbe guardar valores repetidos en esa columna", "codigo TEXT NOT NULL UNIQUE"],
+                    ["CHECK (regla)", "Rechaza cualquier fila que no cumpla la condición", "descuento INTEGER NOT NULL CHECK (descuento BETWEEN 1 AND 50)"],
+                    ["DEFAULT valor", "Rellena la columna automáticamente si no se indica al insertar", "activo INTEGER NOT NULL DEFAULT 1"],
+                    ["FOREIGN KEY / REFERENCES", "Obliga a que el valor exista como id en otra tabla", "cliente_id INTEGER REFERENCES clientes(id)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Tabla con restricciones de integridad",
+                "label": "Tabla con restricciones e inserción múltiple",
                 "code": r'''CREATE TABLE cupones (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    codigo TEXT NOT NULL UNIQUE,
-    descuento INTEGER NOT NULL CHECK (descuento BETWEEN 1 AND 50),
-    activo INTEGER NOT NULL DEFAULT 1
-);'''
+    id INTEGER PRIMARY KEY AUTOINCREMENT,                 -- Se genera solo: 1, 2, 3...
+    codigo TEXT NOT NULL UNIQUE,                          -- Obligatorio y sin duplicados
+    descuento INTEGER NOT NULL CHECK (descuento BETWEEN 1 AND 50), -- Solo entre 1 y 50
+    activo INTEGER NOT NULL DEFAULT 1                     -- Vale 1 si no se indica
+);
+
+-- Omitimos id y activo porque se rellenan automáticamente
+INSERT INTO cupones (codigo, descuento) VALUES
+    ('BIENVENIDA', 10),
+    ('VERANO20', 20);'''
             },
             {
                 "type": "tip",
-                "text": "Comprueba siempre tus restricciones intentando insertar una fila válida y revisando la pestaña «Archivos y API»."
+                "text": "Al insertar varias filas seguidas con `VALUES (...), (...);` ahorras repetir `INSERT INTO`. Revisa la pestaña «Archivos y API» para comprobar el esquema creado."
             }
         ],
         "quiz": {
@@ -885,20 +1077,39 @@ check("CHECK bloquea descuento > 50", chk_blocked, "Permitió descuento 90")
         "theory": [
             {
                 "type": "p",
-                "text": "Vas a construir una consulta analítica completa por ciudad usando `CASE WHEN ... THEN ... ELSE ... END` para clasificar segmentos y `LEFT JOIN` para no perder ciudades sin pedidos pagados."
+                "text": "En este proyecto final unirás todo lo aprendido en un cuadro de mando por ciudad: una CTE (`WITH`) con `LEFT JOIN` y `COALESCE` para calcular las métricas sin perder ciudades sin ventas, y una columna clasificada con `CASE WHEN`."
+            },
+            {
+                "type": "p",
+                "text": "`CASE WHEN ... THEN ... ELSE ... END` es el equivalente en SQL a un `if / elif / else`: evalúa cada condición de arriba abajo y se queda con la primera que se cumple. Y al contar clientes dentro de un `JOIN` con `pedidos`, usa siempre `COUNT(DISTINCT c.id)` para no contar doble a quien tenga varios pedidos."
+            },
+            {
+                "type": "table",
+                "headers": ["Pieza", "Qué hace en el informe", "Ejemplo"],
+                "rows": [
+                    ["COUNT(DISTINCT c.id)", "Cuenta clientes únicos aunque aparezcan en varias filas del JOIN", "COUNT(DISTINCT c.id) AS clientes"],
+                    ["COUNT(p.id)", "Cuenta pedidos pagados (ignora NULL en ciudades sin compras)", "COUNT(p.id) AS pedidos_pagados"],
+                    ["CASE WHEN ... THEN ...", "Asigna una etiqueta según el primer umbral que se cumpla", "CASE WHEN facturacion >= 400 THEN 'Oro' ELSE 'Activa' END"],
+                    ["END AS alias", "Cierra el bloque CASE y nombra la columna resultante", "END AS segmento"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Clasificar con CASE WHEN en SQL",
-                "code": r'''CASE
-    WHEN gasto >= 400 THEN 'Oro'
-    WHEN gasto > 0 THEN 'Activa'
-    ELSE 'Sin ventas'
-END AS segmento'''
+                "label": "Clasificar con CASE WHEN sobre una CTE",
+                "code": r'''-- En la consulta final sobre la CTE 'resumen', clasificamos cada ciudad
+SELECT ciudad,
+       facturacion,
+       CASE
+           WHEN facturacion >= 400 THEN 'Oro'   -- 1. Primero el umbral más alto
+           WHEN facturacion > 0 THEN 'Activa'   -- 2. Resto de ciudades con ventas
+           ELSE 'Sin ventas'                    -- 3. Ciudades con facturación 0
+       END AS segmento
+FROM resumen
+ORDER BY facturacion DESC, ciudad ASC;'''
             },
             {
                 "type": "tip",
-                "text": "Al usar `COUNT(DISTINCT c.id)` evitas contar dos veces a un cliente que tenga varios pedidos en el `JOIN`."
+                "text": "Coloca siempre en `CASE` la condición más exigente primero (`>= 400` antes que `> 0`), porque SQL deja de comprobar ramas en cuanto una resulta verdadera."
             }
         ],
         "quiz": {

@@ -48,30 +48,36 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "Una variable es una etiqueta con nombre que apunta a un dato en memoria. En Python no hace falta declarar el tipo de antemano: el intérprete lo deduce automáticamente al asignar con =."
+                "text": "Una variable es un nombre que guarda un dato en memoria usando `=`. En Python no hace falta declarar el tipo de antemano: el intérprete lo deduce automáticamente según el valor que asignes (`str`, `int`, `float` o `bool`)."
+            },
+            {
+                "type": "p",
+                "text": "Para insertar variables o cálculos dentro de un texto usa una **f-string**: escribe una `f` antes de las comillas y pon lo que quieras evaluar entre llaves `{...}`. Y para dejar un número decimal con 2 cifras usa `round(valor, 2)`."
             },
             {
                 "type": "table",
-                "headers": ["Tipo", "Nombre", "Ejemplo", "Uso habitual"],
+                "headers": ["Elemento", "Qué es / Qué hace", "Ejemplo"],
                 "rows": [
-                    ["str", "Cadena de texto", '"Elena"', "Nombres, mensajes, rutas"],
-                    ["int", "Número entero", "42", "Contadores, edades, unidades"],
-                    ["float", "Número decimal", "19.95", "Precios, medidas, porcentajes"],
-                    ["bool", "Booleano", "True / False", "Estados, banderas, condiciones"],
+                    ["str", "Cadena de texto (entre comillas simples o dobles)", '"Elena"'],
+                    ["int", "Número entero (sin decimales)", "42"],
+                    ["float", "Número decimal (siempre con punto, nunca coma)", "19.95"],
+                    ["bool", "Valor lógico: verdadero o falso", "True / False"],
+                    ['f"{...}"', "Inserta variables o cálculos dentro de un texto", 'f"Total: {precio} EUR"'],
+                    ["round(x, 2)", "Redondea un número a 2 decimales", "round(19.99 * 1.21, 2)  -> 24.19"],
                 ]
             },
             {
                 "type": "code",
-                "label": "Asignación y f-strings",
-                "code": 'nombre = "Elena"\nedad = 28\naltura = 1.684\nactivo = True\n\n# Una f-string evalúa cualquier expresión dentro de llaves {}\nprint(f"{nombre} tiene {edad} años y mide {altura:.2f} m")\nprint(f"En 5 años tendrá {edad + 5} años")'
+                "label": "Variables, round() y f-strings",
+                "code": 'nombre = "Elena"          # str (texto)\nedad = 28                 # int (entero)\nprecio = 19.95            # float (decimal)\nactivo = True             # bool (booleano)\n\n# round(..., 2) redondea el resultado a 2 decimales\ncon_iva = round(precio * 1.21, 2)\n\n# En una f-string puedes insertar variables, cálculos o formato (: .2f)\nprint(f"{nombre} paga {con_iva} EUR (en 5 años tendrá {edad + 5})")'
             },
             {
                 "type": "tip",
-                "text": "Usa nombres descriptivos en minúsculas con guiones bajos (snake_case), como precio_total o total_con_iva. Evita nombres sueltos como x o d salvo en fórmulas breves."
+                "text": "Usa nombres descriptivos en minúsculas con guiones bajos (`snake_case`), como `precio_total` o `total_con_iva`. Evita nombres sueltos como `x` o `d` salvo en fórmulas breves."
             },
             {
                 "type": "warn",
-                "text": "En Python los decimales se escriben con punto (12.50), nunca con coma. Una coma crea una tupla de dos enteros (12, 50)."
+                "text": "En Python los decimales se escriben con punto (`12.50`), nunca con coma. Una coma crea una tupla de dos enteros (`12, 50`)."
             }
         ],
         "quiz": {
@@ -160,26 +166,32 @@ if has_vars:
         "theory": [
             {
                 "type": "p",
-                "text": "Además de sumar, restar y multiplicar, Python separa la división normal (/) —que siempre devuelve float— de la división entera (//) y el resto o módulo (%). Esta pareja es muy práctica para repartir elementos o convertir segundos en horas y minutos."
+                "text": "Además de `+`, `-` y `*`, Python distingue la división normal (`/`, que siempre devuelve `float`) de la división entera (`//`, solo el cociente sin decimales) y el resto o módulo (`%`, lo que sobra). Esa pareja es perfecta para convertir segundos en horas, minutos y segundos."
+            },
+            {
+                "type": "p",
+                "text": "Si un número llega como texto (por ejemplo `\"135\"`), conviértelo antes de operar con `int()` o `float()`. En el ejercicio ya tienes preparada la función (`def`) que devuelve un diccionario `{clave: valor}`: solo sustituye los ceros por tus cálculos con `//` y `%`."
             },
             {
                 "type": "table",
-                "headers": ["Operador", "Significado", "Ejemplo", "Resultado"],
+                "headers": ["Operador / función", "Qué hace", "Ejemplo", "Resultado"],
                 "rows": [
-                    ["/", "División exacta", "17 / 5", "3.4"],
-                    ["//", "División entera (cociente)", "17 // 5", "3"],
-                    ["%", "Resto (módulo)", "17 % 5", "2"],
-                    ["**", "Potencia", "2 ** 8", "256"],
+                    ["/", "División exacta (siempre float)", "17 / 5", "3.4"],
+                    ["//", "División entera (cociente sin decimales)", "17 // 5", "3"],
+                    ["%", "Resto o módulo (lo que sobra al dividir)", "17 % 5", "2"],
+                    ["**", "Potencia (elevar a un exponente)", "2 ** 8", "256"],
+                    ["int(x)", "Convierte texto o decimal a entero", 'int("135")', "135"],
+                    ["float(x) / str(x)", "Convierte a decimal o a texto", 'float("3.5") / str(10)', '3.5 / "10"'],
                 ]
             },
             {
                 "type": "code",
-                "label": "Conversión de tipos y reparto",
-                "code": 'minutos_totales = int("135")  # texto -> entero\nhoras = minutos_totales // 60\nresto = minutos_totales % 60\n\nprint(f"{horas}h {resto}m")  # 2h 15m'
+                "label": "Conversión de tipos y reparto con // y %",
+                "code": 'minutos_totales = int("135")   # convierte texto "135" en entero 135\nhoras = minutos_totales // 60  # cuántas horas enteras caben -> 2\nresto = minutos_totales % 60   # cuántos minutos sobran -> 15\n\nprint(f"{horas}h {resto}m")    # 2h 15m'
             },
             {
                 "type": "tip",
-                "text": "Después de ejecutar tu código, abre la pestaña «Variables» a la derecha para ver el tipo y valor exacto de cada variable que has creado."
+                "text": "Después de ejecutar tu código, abre la pestaña «Variables» a la derecha para ver el tipo (`int`, `float`, `str`) y el valor exacto de cada variable que has creado."
             }
         ],
         "quiz": {
@@ -243,16 +255,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Las cadenas (str) en Python son inmutables: métodos como .strip(), .lower() o .replace() no alteran el texto original, sino que devuelven una nueva cadena transformada."
+                "text": "Las cadenas (`str`) en Python son **inmutables**: métodos como `.strip()`, `.lower()` o `.replace()` nunca modifican el texto original, sino que devuelven una cadena nueva. Por eso debes guardar el resultado en una variable o encadenar varios métodos con puntos."
+            },
+            {
+                "type": "p",
+                "text": "También puedes recortar trozos con **slicing** (`texto[inicio:fin]`). Los índices empiezan en `0` y el límite `fin` queda excluido; los índices negativos cuentan desde el final (`-1` es el último carácter)."
+            },
+            {
+                "type": "table",
+                "headers": ["Método / sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    [".strip()", "Quita espacios y saltos de línea al inicio y final", '"  hola  ".strip() -> "hola"'],
+                    [".lower() / .upper()", "Pasa todo el texto a minúsculas o mayúsculas", '"PyThOn".lower() -> "python"'],
+                    [".replace(a, b)", "Sustituye todas las apariciones de a por b", '"hola!".replace("!", "") -> "hola"'],
+                    [".split()", "Divide el texto en una lista de palabras", '"a   b c".split() -> ["a", "b", "c"]'],
+                    ['"sep".join(lista)', "Une una lista de textos usando un separador", '"-".join(["a", "b"]) -> "a-b"'],
+                    ["texto[inicio:fin]", "Recorta desde inicio hasta fin (sin incluir fin)", '"python"[1:4] -> "yth"'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Limpiar y unir texto",
-                "code": 'crudo = "  Hola   MUNDO  Python  "\npalabras = crudo.strip().lower().split()\nprint(palabras)            # ["hola", "mundo", "python"]\nprint("-".join(palabras))  # "hola-mundo-python"\n\n# Slicing: cadena[inicio:fin] (fin no incluido)\ncodigo = "PY-2026-ES"\nprint(codigo[:2])          # "PY"\nprint(codigo[-2:])         # "ES"'
+                "label": "Limpiar, reemplazar, unir y recortar texto",
+                "code": 'crudo = "  Hola,   MUNDO!  "\n# Encadenamos métodos: quitar comas y exclamaciones, y pasar a minúsculas\nlimpio = crudo.replace(",", "").replace("!", "").lower()\n\npalabras = limpio.split()      # ["hola", "mundo"] (colapsa espacios extra)\nprint("-".join(palabras))      # "hola-mundo"\n\n# Slicing: los índices empiezan en 0 y el final no se incluye\ncodigo = "PY-2026-ES"\nprint(codigo[:2])              # "PY" (del inicio hasta índice 2)\nprint(codigo[-2:])             # "ES" (los 2 últimos caracteres)'
             },
             {
                 "type": "tip",
-                "text": ".split() sin argumentos es más seguro que .split(' ') porque colapsa automáticamente múltiples espacios, tabulaciones y saltos de línea."
+                "text": "`.split()` sin argumentos es más seguro que `.split(' ')` porque elimina espacios en los bordes y colapsa automáticamente múltiples espacios seguidos."
             }
         ],
         "quiz": {
@@ -313,16 +341,33 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Una expresión booleana siempre se evalúa a True o False. En lugar de escribir bloques if que devuelven True y else que devuelven False, en Python puedes devolver directamente la expresión booleana."
+                "text": "Una comparación (`==`, `!=`, `<`, `<=`, `>`, `>=`) o una expresión lógica (`and`, `or`, `not`) siempre da como resultado un booleano: `True` o `False`. En lugar de escribir `if condicion: return True` y `else: return False`, en Python puedes escribir directamente `return condicion`."
+            },
+            {
+                "type": "p",
+                "text": "Para comprobar reglas sobre texto combinarás `len(texto)` (número de caracteres), `in` / `not in` (si contiene o no un texto) y `any(...)` para verificar si **al menos un carácter** cumple una prueba como `.isdigit()` o `.isupper()`."
+            },
+            {
+                "type": "table",
+                "headers": ["Operador / función", "Qué comprueba", "Ejemplo"],
+                "rows": [
+                    ["== / !=", "Igual que / Distinto de", "edad == 18, estado != 'cerrado'"],
+                    ["<, <=, >, >=", "Menor, menor o igual, mayor, mayor o igual", "len(clave) >= 8"],
+                    ["and / or / not", "Todas ciertas / Alguna cierta / Invierte el valor", "edad >= 18 and not bloqueado"],
+                    ["in / not in", "Si un elemento o subcadena está (o no) dentro", '" " not in clave'],
+                    ["len(texto)", "Devuelve cuántos caracteres tiene el texto", 'len("hola") -> 4'],
+                    ["any(cond for c in s)", "True si al menos un carácter c cumple cond", "any(c.isdigit() for c in clave)"],
+                    [".isdigit() / .isupper()", "True si el carácter es un dígito o una mayúscula", '"7".isdigit(), "A".isupper()'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Operadores lógicos y pertenencia",
-                "code": 'edad = 21\ntiene_entrada = True\nes_vip = False\n\npuede_entrar = edad >= 18 and (tiene_entrada or es_vip)\nprint(puede_entrar)  # True\n\n# Comprobar si un valor está dentro de una colección o texto\nprint("@" in "ana@correo.es")  # True'
+                "label": "Operadores lógicos, pertenencia y any()",
+                "code": 'edad = 21\ntiene_entrada = True\nes_vip = False\n\n# Los paréntesis dejan clara la prioridad entre and y or\npuede_entrar = edad >= 18 and (tiene_entrada or es_vip)\nprint(puede_entrar)                      # True\n\n# Comprobar reglas sobre una cadena\ncorreo = "ana@correo.es"\nprint("@" in correo and " " not in correo)  # True\n\n# any(...) recorre cada carácter c y devuelve True en cuanto uno cumple\nprint(any(c.isdigit() for c in "Clave9"))   # True (por el "9")'
             },
             {
                 "type": "warn",
-                "text": "Prioridad: not se evalúa antes que and, y and antes que or. Usa paréntesis siempre que mezcles and y or para evitar errores sutiles."
+                "text": "Prioridad: `not` se evalúa antes que `and`, y `and` antes que `or`. Usa paréntesis siempre que mezcles `and` y `or` para evitar errores sutiles."
             }
         ],
         "quiz": {
@@ -390,16 +435,30 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Las sentencias condicionales evalúan sus ramas de arriba abajo y ejecutan únicamente la primera condición verdadera. En Python la sangría de 4 espacios define la estructura del bloque (no hay llaves)."
+                "text": "Los condicionales (`if`, `elif`, `else`) permiten que el programa elija qué camino seguir. Python evalúa las condiciones de arriba abajo y ejecuta **únicamente la primera** que sea `True`, saltándose el resto."
+            },
+            {
+                "type": "p",
+                "text": "Cada cabecera termina en dos puntos `:` y el código que pertenece a esa rama va indentado con **4 espacios** (Python usa la sangría para agrupar bloques, no llaves `{}`). Además, puedes encadenar comparaciones como en matemáticas: `10 <= grados <= 25`."
+            },
+            {
+                "type": "table",
+                "headers": ["Palabra clave / forma", "Cuándo se ejecuta", "Ejemplo"],
+                "rows": [
+                    ["if condicion:", "Si la condición es True", "if grados < 10:"],
+                    ["elif condicion:", "Si lo anterior fue False y esta condición es True", "elif grados <= 25:"],
+                    ["else:", "Si ninguna condición anterior se cumplió", "else:"],
+                    ["a <= x <= b", "Comprueba si x está entre a y b (ambos incluidos)", "if 10 <= grados <= 25:"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Comparaciones encadenadas",
-                "code": 'velocidad = 95\n\nif velocidad > 120:\n    estado = "exceso"\nelif 80 <= velocidad <= 120:\n    estado = "rapido"\nelse:\n    estado = "normal"\n\nprint(estado)  # rapido'
+                "label": "Condicionales con if, elif, else y rangos",
+                "code": 'velocidad = 95\n\nif velocidad > 120:           # 1.ª comprobación\n    estado = "exceso"\nelif 80 <= velocidad <= 120:  # solo se evalúa si la 1.ª fue False\n    estado = "rapido"\nelse:                         # caso por defecto si todo lo anterior falló\n    estado = "normal"\n\nprint(estado)                 # rapido'
             },
             {
                 "type": "tip",
-                "text": "Presta siempre atención a los valores frontera (por ejemplo, si 10 pertenece a 'frio' o a 'templado'). Casi todos los errores de lógica ocurren en un < frente a <=."
+                "text": "Presta siempre atención a los valores frontera (por ejemplo, si `10` pertenece a `'frio'` o a `'templado'`). Casi todos los errores de lógica ocurren en un `<` frente a `<=`."
             }
         ],
         "quiz": {
@@ -465,16 +524,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "El bucle for itera sobre cualquier secuencia (listas, textos, rangos, líneas de un archivo). La función range(inicio, fin, paso) genera números sin crear una lista gigante en memoria; recuerda que fin queda excluido."
+                "text": "El bucle `for` repite un bloque de código una vez por cada elemento de una secuencia (un rango de números, un texto, una lista o las líneas de un archivo). Combinado con una variable **acumuladora** (que empieza en `0`), sirve para sumar o contar resultados."
+            },
+            {
+                "type": "p",
+                "text": "La función `range()` genera números sobre la marcha sin llenar la memoria. Ojo: el límite superior **siempre queda excluido**, así que para recorrer del `1` hasta `hasta` incluido debes escribir `range(1, hasta + 1)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["for x in secuencia:", "Recorre cada elemento x de la secuencia", "for n in range(1, 6):"],
+                    ["range(fin)", "Genera enteros desde 0 hasta fin - 1", "range(4) -> 0, 1, 2, 3"],
+                    ["range(inicio, fin)", "Genera desde inicio hasta fin - 1", "range(1, 5) -> 1, 2, 3, 4"],
+                    ["range(inicio, fin, paso)", "Avanza de paso en paso sin llegar a fin", "range(2, 9, 2) -> 2, 4, 6, 8"],
+                    ["total += n", "Atajo para total = total + n", "total += n"],
+                    ["enumerate(lista, start=1)", "Devuelve índice y valor en cada vuelta", "for i, x in enumerate(lista, start=1):"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Acumulador con range",
-                "code": 'suma = 0\nfor numero in range(1, 6):  # 1, 2, 3, 4, 5\n    suma += numero\nprint(suma)  # 15\n\n# enumerate() te da índice y valor a la vez\nfor i, fruta in enumerate(["pera", "kiwi"], start=1):\n    print(f"{i}. {fruta}")'
+                "label": "Acumulador con range y enumerate()",
+                "code": 'suma = 0                        # acumulador inicializado a 0\nfor numero in range(1, 6):      # genera 1, 2, 3, 4, 5 (el 6 no entra)\n    suma += numero              # equivale a suma = suma + numero\nprint(suma)                     # 15\n\n# enumerate() te da la posición y el elemento a la vez\nfor i, fruta in enumerate(["pera", "kiwi"], start=1):\n    print(f"{i}. {fruta}")      # 1. pera / 2. kiwi'
             },
             {
                 "type": "tip",
-                "text": "Usa el operador += para acumular de forma limpia: total += n equivale a total = total + n."
+                "text": "Para comprobar si un número `n` es par, usa el operador resto que viste antes: `n % 2 == 0`."
             }
         ],
         "quiz": {
@@ -536,12 +611,26 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Usa for cuando recorres un número conocido de elementos y while cuando el final depende de alcanzar un estado (como ahorrar hasta una meta o reintentar una conexión). Asegúrate siempre de que la variable de control avanza para evitar bucles infinitos."
+                "text": "Usa `for` cuando sabes qué secuencia vas a recorrer, y `while` cuando necesitas repetir algo **mientras** se cumpla una condición sin saber de antemano cuántas vueltas harán falta (como ahorrar hasta una meta). Asegúrate siempre de actualizar la variable de control dentro del bucle para que termine."
+            },
+            {
+                "type": "p",
+                "text": "Dentro de cualquier bucle puedes usar `break` para salir de golpe o `continue` para saltar a la siguiente vuelta. Y si los datos hacen imposible alcanzar la meta (por ejemplo, un aporte `<= 0`), detén la función lanzando un error con `raise ValueError(\"mensaje\")` en lugar de entrar en un bucle infinito."
+            },
+            {
+                "type": "table",
+                "headers": ["Sentencia", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["while condicion:", "Repite el bloque mientras la condición sea True", "while saldo < objetivo:"],
+                    ["break", "Sale del bucle inmediatamente", "if encontrado: break"],
+                    ["continue", "Salta el resto de la vuelta actual y pasa a la siguiente", "if n < 0: continue"],
+                    ['raise ValueError("msg")', "Lanza un error de valor inválido y detiene la función", 'raise ValueError("Debe ser > 0")'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Simulación con while",
-                "code": 'bateria = 20\nminutos = 0\n\nwhile bateria < 100:\n    bateria += 15\n    minutos += 1\n\nprint(f"Carga completa en {minutos} min")'
+                "label": "Simulación con while y validación con raise",
+                "code": 'bateria = 20\nminutos = 0\n\n# Se repite mientras la batería sea menor que 100\nwhile bateria < 100:\n    bateria += 15       # avanza hacia la condición de salida\n    minutos += 1        # cuenta cuántas vueltas llevamos\n\nprint(f"Carga completa en {minutos} min")  # 6 min\n\n# Si una entrada haría el bucle infinito, lánzale ValueError antes de empezar:\n# if paso <= 0:\n#     raise ValueError("El paso debe ser positivo")'
             },
             {
                 "type": "warn",
@@ -617,16 +706,31 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Una función bien escrita hace una sola cosa, recibe lo que necesita por parámetros y devuelve su resultado con return. Los parámetros con valor por defecto siempre deben ir al final de la firma."
+                "text": "Una función se define con `def`, recibe datos por parámetros, hace una tarea concreta y entrega el resultado con `return`. Si una función termina sin ejecutar ningún `return`, devuelve automáticamente `None` (la ausencia de valor en Python)."
+            },
+            {
+                "type": "p",
+                "text": "Puedes dar un **valor por defecto** a un parámetro escribiendo `param=valor` (siempre al final de la firma). Así quien llame a la función puede omitir ese argumento o pasar otro distinto, incluso por nombre."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["def nombre(a, b):", "Define una función reutilizable con parámetros", "def sumar(a, b):"],
+                    ["param=valor", "Parámetro opcional con valor por defecto (va al final)", "def descuento(precio, pct=10):"],
+                    ["return expr", "Devuelve el resultado y termina la función", "return round(total, 2)"],
+                    ["None", "Valor que devuelve toda función sin return explícito", "res = print('hola')  # None"],
+                    ['raise ValueError("msg")', "Rechaza argumentos fuera de rango con un error claro", 'raise ValueError("Pct inválido")'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Valores por defecto y docstring",
-                "code": 'def saludar(nombre, saludo="Hola"):\n    """Construye un saludo personalizado."""\n    return f"{saludo}, {nombre}"\n\nprint(saludar("Lucía"))                  # Hola, Lucía\nprint(saludar("Lucía", saludo="Buenas")) # Buenas, Lucía'
+                "label": "Parámetros por defecto, docstring y return",
+                "code": 'def saludar(nombre, saludo="Hola"):  # saludo es opcional; por defecto "Hola"\n    """Construye un saludo personalizado."""\n    if not nombre:\n        raise ValueError("El nombre no puede estar vacío")\n    return f"{saludo}, {nombre}"     # devuelve el texto calculado\n\nprint(saludar("Lucía"))                  # usa el valor por defecto -> Hola, Lucía\nprint(saludar("Lucía", saludo="Buenas")) # sobrescribe por nombre -> Buenas, Lucía'
             },
             {
                 "type": "tip",
-                "text": "print() solo muestra texto en pantalla y devuelve None. Si otra parte del programa necesita el cálculo, usa siempre return."
+                "text": "`print()` solo muestra texto en pantalla y devuelve `None`. Si otra parte del programa (o los tests) necesita el cálculo, usa siempre `return`."
             }
         ],
         "quiz": {
@@ -702,16 +806,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Las listas son secuencias ordenadas y mutables. Las comprensiones de lista condensan un bucle for + if + append en una única expresión muy idiomática y fácil de leer."
+                "text": "Una **lista** (`list`) guarda una secuencia ordenada y modificable de elementos entre corchetes `[...]`. Puedes añadir elementos al final con `.append(x)` o construir una lista nueva filtrando y transformando otra en una sola línea con una **comprensión de lista**."
+            },
+            {
+                "type": "p",
+                "text": "Una comprensión `[expresion for x in lista if condicion]` sustituye a crear una lista vacía, recorrer con `for`, filtrar con `if` y añadir con `.append()`. Además, nunca modifica la lista original."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["[a, b, c]", "Crea una lista ordenada y mutable", "notas = [4.5, 8.0, 9.5]"],
+                    ["lista.append(x)", "Añade el elemento x al final de la lista", "notas.append(6.5)"],
+                    ["[expr for x in lista if cond]", "Crea una lista nueva filtrando y transformando", "[n for n in notas if n >= 5]"],
+                    ["sorted(lista)", "Devuelve una nueva lista ordenada de menor a mayor", "sorted([3, 1, 2]) -> [1, 2, 3]"],
+                    ["sorted(lista, reverse=True)", "Devuelve una nueva lista ordenada de mayor a menor", "sorted([3, 1, 2], reverse=True) -> [3, 2, 1]"],
+                    ["lista.sort()", "Ordena la lista original in-place y devuelve None", "notas.sort()  # modifica notas"],
+                ]
             },
             {
                 "type": "code",
                 "label": "Comprensión de lista y sorted()",
-                "code": 'precios = [12, 45, 8, 30]\n\n# Filtrar y transformar en una línea\ncaros_con_iva = [round(p * 1.21, 2) for p in precios if p >= 20]\nordenados = sorted(caros_con_iva, reverse=True)\n\nprint(ordenados)  # [54.45, 36.3]\nprint(precios)    # intacta: [12, 45, 8, 30]'
+                "code": 'precios = [12, 45, 8, 30]\n\n# 1) Filtrar (>= 20) y aplicar +21% en una sola expresión\ncaros_con_iva = [round(p * 1.21, 2) for p in precios if p >= 20]\n# 2) Ordenar de mayor a menor sin tocar la lista original\nordenados = sorted(caros_con_iva, reverse=True)\n\nprint(ordenados)  # [54.45, 36.3]\nprint(precios)    # intacta: [12, 45, 8, 30]'
             },
             {
                 "type": "tip",
-                "text": "Diferencia importante: lista.sort() ordena modificando la lista original y devuelve None; sorted(lista) devuelve una lista nueva y deja intacta la original."
+                "text": "Diferencia clave: `lista.sort()` modifica la lista original y devuelve `None`; `sorted(lista)` crea y devuelve una lista nueva dejando intacta la original."
             }
         ],
         "quiz": {
@@ -773,16 +893,33 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Una tupla (a, b) es como una lista inmutable, ideal para devolver varios valores juntos. Un conjunto (set) almacena elementos únicos sin orden y permite calcular intersecciones (&), uniones (|) y diferencias (-) en milisegundos."
+                "text": "Una **tupla** `(a, b)` funciona como una lista inmutable (no se puede modificar tras crearla) y es ideal para devolver varios valores juntos desde una función. Un **conjunto** (`set`) guarda elementos únicos sin orden fijo, eliminando duplicados automáticamente."
+            },
+            {
+                "type": "p",
+                "text": "Los conjuntos permiten comparar grupos al instante con `&` (elementos en común), `|` (todos juntos) y `-` (los que están solo en el primero). Puedes construir uno con `set(lista)` o con comprensión de conjunto `{x.lower() for x in lista}`, y convertirlo en una lista ordenada con `sorted(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / operador", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["(a, b)", "Tupla: agrupa varios valores sin permitir cambios", "return (comunes, solo_en_a)"],
+                    ["set() / set(lista)", "Crea un conjunto vacío o sin duplicados desde lista", 'set(["a", "a", "b"]) -> {"a", "b"}'],
+                    ["{expr for x in lista}", "Comprensión de conjunto (transforma y quita duplicados)", "{t.lower() for t in lista}"],
+                    ["a & b", "Intersección: elementos presentes en ambos conjuntos", '{"py", "sql"} & {"py", "go"} -> {"py"}'],
+                    ["a | b", "Unión: todos los elementos de a y b sin repetir", '{"py"} | {"go"} -> {"py", "go"}'],
+                    ["a - b", "Diferencia: elementos que están en a pero no en b", '{"py", "sql"} - {"py"} -> {"sql"}'],
+                    ["sorted(conjunto)", "Devuelve una lista (list) ordenada con sus elementos", 'sorted({"b", "a"}) -> ["a", "b"]'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Operaciones con conjuntos",
-                "code": 'equipo_a = {"python", "sql", "docker"}\nequipo_b = {"python", "go", "docker"}\n\nprint(equipo_a & equipo_b)  # en común: {"python", "docker"}\nprint(equipo_a - equipo_b)  # solo en A: {"sql"}\nprint(equipo_a | equipo_b)  # todas sin repetir'
+                "label": "Comprensión de conjunto, operaciones y sorted()",
+                "code": 'equipo_a = {t.lower() for t in ["Python", "SQL", "Docker", "python"]}\nequipo_b = {"python", "go", "docker"}\n\ncomunes = sorted(equipo_a & equipo_b)   # ["docker", "python"] (ya es list)\nsolo_a = sorted(equipo_a - equipo_b)    # ["sql"]\ntodas = equipo_a | equipo_b             # {"python", "sql", "docker", "go"}\n\nprint((comunes, solo_a))                # tupla de dos listas ordenadas'
             },
             {
                 "type": "warn",
-                "text": "Para crear un conjunto vacío escribe set(), nunca {}. Las llaves vacías {} crean un diccionario vacío."
+                "text": "Para crear un conjunto vacío escribe `set()`, nunca `{}`. Las llaves vacías `{}` crean un diccionario vacío."
             }
         ],
         "quiz": {
@@ -848,16 +985,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Un diccionario guarda pares clave: valor. Consultar por clave es muy rápido. El método .get(clave, defecto) evita que el programa falle con KeyError cuando una clave todavía no existe."
+                "text": "Un **diccionario** (`dict`) almacena pares `clave: valor` entre llaves `{}` para consultar datos por nombre al instante. Si pides una clave que no existe con `d[clave]`, Python lanza un error `KeyError`."
+            },
+            {
+                "type": "p",
+                "text": "Para contar frecuencias sin ese error usa `d.get(clave, 0)`: si la clave aún no existe devuelve `0`, y así puedes sumarle `1` en la misma línea."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ['{"a": 1}', "Crea un diccionario con pares clave: valor ({} es vacío)", 'precios = {"pan": 1.2}'],
+                    ["d[clave]", "Lee el valor asociado (lanza KeyError si no existe)", 'precios["pan"] -> 1.2'],
+                    ["d[clave] = valor", "Crea la clave o actualiza su valor si ya existía", 'conteo["sol"] = 1'],
+                    ["d.get(clave, defecto)", "Devuelve el valor o defecto si la clave no existe", 'conteo.get("sol", 0) -> 0'],
+                    ["d.items()", "Devuelve pares (clave, valor) para recorrer con for", "for k, v in conteo.items():"],
+                    ["d.keys() / d.values()", "Devuelve solo las claves o solo los valores", "list(conteo.keys())"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Patrón contador con .get()",
-                "code": 'votos = ["python", "js", "python", "go", "python"]\nconteo = {}\n\nfor lenguaje in votos:\n    conteo[lenguaje] = conteo.get(lenguaje, 0) + 1\n\nfor clave, total in conteo.items():\n    print(f"{clave}: {total}")'
+                "label": "Patrón contador con .get() y recorrido con .items()",
+                "code": 'votos = ["python", "js", "python", "go", "python"]\nconteo = {}                           # diccionario vacío\n\nfor lenguaje in votos:\n    # Si lenguaje no existe todavía, .get(..., 0) devuelve 0 y sumamos 1\n    conteo[lenguaje] = conteo.get(lenguaje, 0) + 1\n\n# .items() entrega cada par (clave, valor) a la vez\nfor clave, total in conteo.items():\n    print(f"{clave}: {total}")'
             },
             {
                 "type": "tip",
-                "text": "Usa .items() para recorrer clave y valor al mismo tiempo, .keys() solo para claves y .values() solo para valores."
+                "text": "Usa `.items()` para recorrer clave y valor al mismo tiempo, `.keys()` solo para claves y `.values()` solo para valores."
             }
         ],
         "quiz": {
@@ -918,16 +1071,31 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "En proyectos reales casi todos los datos llegan como una lista de diccionarios: filas de una tabla, usuarios de una base de datos o respuestas de una API REST. Saber filtrar y agrupar esta estructura te abre la puerta a los dos últimos módulos."
+                "text": "En proyectos reales casi todos los datos llegan como una **lista de diccionarios**: cada elemento de la lista es un registro (una fila de CSV, un pedido o un usuario de una API) y sus claves son los campos."
+            },
+            {
+                "type": "p",
+                "text": "Para leer un campo concreto primero indexas la lista y luego la clave del diccionario (`usuarios[1][\"nombre\"]`). Para agrupar totales por categoría o cliente, recorre la lista, filtra los registros que te interesan y acumula en un diccionario nuevo con `.get()`."
+            },
+            {
+                "type": "table",
+                "headers": ["Patrón", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["lista[i]", "Obtiene el diccionario en la posición i", "pedidos[0]"],
+                    ['lista[i]["clave"]', "Accede al campo clave del registro i", 'usuarios[1]["nombre"]'],
+                    ["for reg in lista:", "Recorre cada diccionario uno a uno", "for pedido in pedidos:"],
+                    ['if reg.get("pagado"):', "Filtra solo los registros cuyo campo booleano es True", 'if not p["pagado"]: continue'],
+                    ["totales[k] = round(totales.get(k, 0) + x, 2)", "Suma importes por clave sin KeyError ni ruido decimal", 'totales[cat] = round(totales.get(cat, 0) + g["importe"], 2)'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Sumar importes por categoría",
-                "code": 'gastos = [\n    {"categoria": "comida", "importe": 14.5},\n    {"categoria": "transporte", "importe": 8.0},\n    {"categoria": "comida", "importe": 10.5},\n]\n\ntotales = {}\nfor g in gastos:\n    cat = g["categoria"]\n    totales[cat] = round(totales.get(cat, 0) + g["importe"], 2)\nprint(totales)  # {"comida": 25.0, "transporte": 8.0}'
+                "label": "Filtrar y sumar importes por categoría",
+                "code": 'gastos = [\n    {"categoria": "comida", "importe": 14.5, "pagado": True},\n    {"categoria": "transporte", "importe": 8.0, "pagado": False},\n    {"categoria": "comida", "importe": 10.5, "pagado": True},\n]\n\ntotales = {}\nfor g in gastos:\n    if not g["pagado"]:               # saltamos los gastos no pagados\n        continue\n    cat = g["categoria"]\n    totales[cat] = round(totales.get(cat, 0) + g["importe"], 2)\n\nprint(totales)                        # {"comida": 25.0}'
             },
             {
                 "type": "tip",
-                "text": "Redondear al acumular decimales evita imprecisiones típicas de coma flotante como 25.000000000000004."
+                "text": "Redondear con `round(..., 2)` al acumular decimales evita imprecisiones típicas de coma flotante como `0.1 + 0.2 = 0.30000000000000004`."
             }
         ],
         "quiz": {
@@ -1011,16 +1179,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Cuando lees archivos escritos por personas o datos llegados de la red, siempre aparecerá un número mal escrito o un campo ausente. El bloque try / except captura excepciones concretas y permite decidir cómo recuperarse."
+                "text": "Cuando procesas datos externos (archivos, formularios o APIs) siempre aparecerá un número mal escrito (`\"N/A\"`) o un `None` inesperado. El bloque `try / except` ejecuta código que puede fallar y captura excepciones concretas para recuperarse sin cerrar el programa."
+            },
+            {
+                "type": "p",
+                "text": "Puedes capturar varios tipos de error a la vez usando una tupla, como `except (ValueError, TypeError):`. Y antes de llamar a métodos de texto como `.strip()` o `.replace()`, conviene comprobar `isinstance(item, str)` para no fallar si llega `None` u otro tipo."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace / Cuándo ocurre", "Ejemplo"],
+                "rows": [
+                    ["try:", "Bloque donde colocas el código que podría lanzar un error", "try: valor = float(limpio)"],
+                    ["except ValueError:", "Se ejecuta si ocurre un ValueError dentro del try", "except ValueError: return 0"],
+                    ["except (ValueError, TypeError):", "Captura cualquiera de los errores listados en la tupla", "except (ValueError, TypeError): continue"],
+                    ["ValueError", "Tipo correcto pero contenido inválido para convertir", 'float("gratis") o int("")'],
+                    ["TypeError", "Operación aplicada a un tipo incompatible", "float(None)"],
+                    ["isinstance(x, str)", "Devuelve True solo si x es una cadena de texto", 'item.strip() if isinstance(item, str) else item'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Captura específica de ValueError",
-                "code": 'def a_entero_seguro(texto, defecto=0):\n    try:\n        return int(texto)\n    except ValueError:\n        return defecto\n\nprint(a_entero_seguro("42"))     # 42\nprint(a_entero_seguro("N/A"))    # 0'
+                "label": "Conversión segura con try / except (ValueError, TypeError)",
+                "code": 'def a_decimal_seguro(dato, defecto=None):\n    try:\n        # Solo aplicamos métodos de texto si dato es realmente un str\n        limpio = dato.strip().replace(",", ".") if isinstance(dato, str) else dato\n        return float(limpio)\n    except (ValueError, TypeError):   # captura texto inválido y None\n        return defecto\n\nprint(a_decimal_seguro("12,50"))      # 12.5\nprint(a_decimal_seguro("N/A"))        # None\nprint(a_decimal_seguro(None))         # None'
             },
             {
                 "type": "warn",
-                "text": "Evita escribir un except: vacío sin especificar la excepción. Ocultaría erratas y fallos reales haciendo muy difícil depurar."
+                "text": "Evita escribir un `except:` vacío (o `except Exception:` genérico). Ocultaría erratas y fallos reales haciendo muy difícil depurar."
             }
         ],
         "quiz": {
@@ -1090,16 +1274,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Una clase es un molde para crear objetos que combinan datos (atributos) y funciones ligadas a esos datos (métodos). El método __init__ se ejecuta al instanciar el objeto, y self hace referencia a la instancia actual."
+                "text": "Una **clase** (`class`) es un molde para crear **objetos** que agrupan datos (**atributos**) y funciones ligadas a esos datos (**métodos**). Cada objeto que creas a partir de la clase es una **instancia** con sus propios valores independientes."
+            },
+            {
+                "type": "p",
+                "text": "El método especial `__init__` se ejecuta automáticamente al crear el objeto (por ejemplo `Contador(10)`). El primer parámetro de todo método es `self`, que representa a la instancia concreta sobre la que estás trabajando: por eso guardas y lees sus datos con `self.atributo`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué es / Qué hace", "Ejemplo"],
+                "rows": [
+                    ["class Nombre:", "Define una clase nueva (por convención en PascalCase)", "class CuentaBancaria:"],
+                    ["def __init__(self, ...):", "Constructor: inicializa los atributos al crear el objeto", "def __init__(self, titular, saldo=0):"],
+                    ["self", "Referencia al objeto concreto que llama al método", "self.saldo += cantidad"],
+                    ["self.atributo = valor", "Guarda un dato dentro de esa instancia", "self.titular = titular"],
+                    ["obj = Nombre(...)", "Crea una nueva instancia (llama a __init__)", 'c = CuentaBancaria("Elena", 100)'],
+                    ["obj.metodo(arg)", "Llama a un método pasando obj como self automáticamente", "c.depositar(50)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Definir e instanciar una clase",
-                "code": 'class Contador:\n    def __init__(self, inicio=0):\n        self.valor = inicio\n\n    def incrementar(self, paso=1):\n        self.valor += paso\n        return self.valor\n\nc = Contador(10)\nprint(c.incrementar(5))  # 15'
+                "label": "Definir, validar e instanciar una clase",
+                "code": 'class Contador:\n    def __init__(self, inicio=0):     # se ejecuta al hacer Contador(...)\n        self.valor = inicio           # atributo propio de cada instancia\n\n    def incrementar(self, paso=1):\n        if paso <= 0:\n            raise ValueError("El paso debe ser positivo")\n        self.valor += paso            # actualiza el estado del objeto\n        return self.valor\n\nc = Contador(10)                      # crea una instancia con valor=10\nprint(c.incrementar(5))               # 15 (Python pasa c como self)'
             },
             {
                 "type": "tip",
-                "text": "Al encapsular reglas dentro de métodos (como impedir retirar más dinero del disponible), te aseguras de que el objeto nunca quede en un estado inválido."
+                "text": "Al validar reglas dentro de los métodos (como impedir retirar más saldo del disponible lanzando `ValueError`), garantizas que el objeto nunca quede en un estado inválido."
             }
         ],
         "quiz": {
@@ -1201,25 +1401,31 @@ if isinstance(cls, type):
         "theory": [
             {
                 "type": "p",
-                "text": "Para leer un archivo en Python usa siempre un gestor de contexto with open(...). Así el archivo se cierra automáticamente al salir del bloque, incluso si ocurre un error en medio. Indicar encoding='utf-8' evita que las tildes y eñes se corrompan en Windows."
+                "text": "Para leer un archivo en Python usa siempre `with open(...) as archivo:`. Este gestor de contexto cierra el archivo automáticamente al salir del bloque, incluso si ocurre un error en medio. Indicar `encoding=\"utf-8\"` evita que las tildes y eñes se corrompan en Windows."
+            },
+            {
+                "type": "p",
+                "text": "Recorrer `for linea in archivo:` lee el fichero línea a línea sin cargarlo entero en memoria. Cada línea trae su salto de línea `\\n` al final, así que aplica `.strip()` para limpiarla y usa `.startswith(\"#\")` para detectar y saltar líneas de comentario."
             },
             {
                 "type": "table",
-                "headers": ["Modo", "Acción", "¿Si no existe?", "¿Si ya existe?"],
+                "headers": ["Modo / método", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ['"r"', "Solo lectura (por defecto)", "FileNotFoundError", "Lee desde el principio"],
-                    ['"w"', "Escritura", "Lo crea vacío", "Borra y sobrescribe todo"],
-                    ['"a"', "Añadir al final (append)", "Lo crea vacío", "Conserva y escribe al final"],
+                    ['"r"', "Solo lectura (por defecto); falla con FileNotFoundError si no existe", 'open("tareas.txt", "r", encoding="utf-8")'],
+                    ['"w"', "Escritura: crea el archivo o borra todo su contenido anterior", 'open("salida.txt", "w", encoding="utf-8")'],
+                    ['"a"', "Añadir al final (append): conserva lo existente y escribe debajo", 'open("diario.txt", "a", encoding="utf-8")'],
+                    ["linea.strip()", "Quita espacios y saltos de línea (\\n) de ambos extremos", '"  hola\\n".strip() -> "hola"'],
+                    ['texto.startswith("#")', "True si el texto empieza por el prefijo indicado", '"# Nota".startswith("#") -> True'],
                 ]
             },
             {
                 "type": "code",
-                "label": "Leer línea a línea sin llenar la memoria",
-                "code": 'with open("tareas.txt", "r", encoding="utf-8") as archivo:\n    for linea in archivo:\n        limpia = linea.strip()\n        if limpia:\n            print(limpia)'
+                "label": "Leer línea a línea ignorando vacías y comentarios",
+                "code": 'with open("tareas.txt", "r", encoding="utf-8") as archivo:\n    for linea in archivo:\n        limpia = linea.strip()                      # quita espacios y \\n\n        if limpia and not limpia.startswith("#"):   # descarta vacías y # comentarios\n            print(limpia)'
             },
             {
                 "type": "tip",
-                "text": "Tienes un archivo real tareas.txt en tu carpeta de trabajo. Abre la pestaña «Archivos y API» para inspeccionar su contenido exacto."
+                "text": "Tienes un archivo real `tareas.txt` en tu carpeta de trabajo. Abre la pestaña «Archivos y API» para inspeccionar su contenido exacto."
             }
         ],
         "quiz": {
@@ -1287,16 +1493,31 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "A diferencia de print(), el método archivo.write() no añade un salto de línea al final de cada escritura. Cuando añades registros a un diario o log, abre siempre en modo 'a' (append) y termina cada línea con '\\n'."
+                "text": "Para escribir en un archivo elige bien el modo: `\"w\"` crea el archivo desde cero (borrando cualquier contenido previo si ya existía), mientras que `\"a\"` (*append*) conserva lo que había y añade el nuevo texto al final."
+            },
+            {
+                "type": "p",
+                "text": "A diferencia de `print()`, el método `archivo.write(texto)` **no** añade un salto de línea al final. Cuando escribas registros en un diario o log, termina cada cadena con `\\n` para que la siguiente entrada quede en una línea nueva."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ['open(ruta, "a", encoding="utf-8")', "Abre para añadir al final sin borrar el historial", 'with open("diario.txt", "a", encoding="utf-8") as f:'],
+                    ['open(ruta, "w", encoding="utf-8")', "Crea o sobrescribe el archivo desde 0 bytes", 'with open("nuevo.txt", "w", encoding="utf-8") as f:'],
+                    ["f.write(texto)", "Escribe texto tal cual (sin salto de línea automático)", 'f.write("[INFO] Listo\\n")'],
+                    ["\\n", "Carácter de salto de línea al final de cada entrada", 'f"[{nivel.upper()}] {mensaje}\\n"'],
+                    [".upper()", "Convierte un texto a mayúsculas", '"info".upper() -> "INFO"'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Añadir entradas sin borrar el historial",
-                "code": 'with open("diario.txt", "a", encoding="utf-8") as f:\n    f.write("[INFO] Copia completada\\n")'
+                "label": "Añadir entradas a un log sin borrar el historial",
+                "code": 'nivel = "info"\nmensaje = "Copia completada"\n\n# Modo "a" conserva las líneas anteriores y escribe al final\nwith open("diario.txt", "a", encoding="utf-8") as f:\n    f.write(f"[{nivel.upper()}] {mensaje}\\n")  # \\n fuerza el salto de línea'
             },
             {
                 "type": "tip",
-                "text": "Al pulsar «Ejecutar», la pestaña «Archivos y API» marcará diario.txt como «Modificado» para que compruebes en directo la nueva línea escrita."
+                "text": "Al pulsar «Ejecutar», la pestaña «Archivos y API» marcará `diario.txt` como «Modificado» para que compruebes en directo la nueva línea escrita."
             }
         ],
         "quiz": {
@@ -1360,16 +1581,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "La biblioteca estándar incluye csv y json. Con csv.DictReader cada fila llega como diccionario usando la cabecera como claves. Recuerda que en un CSV todos los campos se leen como texto (str), así que debes convertir precios y cantidades con float() e int()."
+                "text": "La biblioteca estándar de Python incluye los módulos `csv` y `json`. Con `csv.DictReader(f)` cada fila de una tabla CSV llega como un diccionario cuyas claves son los nombres de la primera fila (la cabecera)."
+            },
+            {
+                "type": "p",
+                "text": "Como un CSV es texto plano, **todos** los valores llegan como `str`: convierte siempre cantidades y precios con `int()` y `float()` antes de calcular. Para exportar el diccionario resumen a un archivo JSON legible usa `json.dump()`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ['newline=""', "Recomendado al abrir CSV para que Python gestione los saltos de línea", 'open(ruta, "r", encoding="utf-8", newline="")'],
+                    ["csv.DictReader(f)", "Devuelve cada fila del CSV como diccionario {columna: valor_str}", 'for fila in csv.DictReader(f):'],
+                    ["int(...) / float(...)", "Convierte los campos de texto del CSV a números operables", 'int(fila["stock"]), float(fila["precio"])'],
+                    ["json.dump(obj, f, ...)", "Escribe un diccionario o lista en un archivo JSON", 'json.dump(resumen, f, ensure_ascii=False, indent=2)'],
+                    ["ensure_ascii=False", "Conserva tildes y eñes legibles en vez de secuencias \\u00f3", "ensure_ascii=False"],
+                    ["indent=2", "Formatea el JSON con sangría de 2 espacios (fácil de leer)", "indent=2"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Leer CSV y guardar JSON legible",
-                "code": 'import csv\nimport json\n\nwith open("inventario.csv", "r", encoding="utf-8", newline="") as f:\n    filas = list(csv.DictReader(f))\n\ninforme = {"total_filas": len(filas)}\nwith open("resumen.json", "w", encoding="utf-8") as f:\n    json.dump(informe, f, ensure_ascii=False, indent=2)'
+                "label": "Leer CSV con DictReader y guardar JSON legible",
+                "code": 'import csv\nimport json\n\ntotal_unidades = 0\nwith open("inventario.csv", "r", encoding="utf-8", newline="") as f:\n    for fila in csv.DictReader(f):          # cada fila es un dict de strings\n        total_unidades += int(fila["stock"]) # convertimos str -> int\n\ninforme = {"unidades_totales": total_unidades}\nwith open("resumen.json", "w", encoding="utf-8") as f:\n    json.dump(informe, f, ensure_ascii=False, indent=2)  # guarda JSON bonito'
             },
             {
                 "type": "tip",
-                "text": "ensure_ascii=False conserva tildes y eñes legibles dentro del archivo JSON en lugar de escaparlas como \\u00f3."
+                "text": "`ensure_ascii=False` conserva tildes y eñes legibles dentro del archivo JSON en lugar de escaparlas como `\\u00f3`."
             }
         ],
         "quiz": {
@@ -1468,7 +1705,11 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Una API REST intercambia datos usando URLs y métodos HTTP (GET para leer, POST para crear, DELETE para borrar). Python trae urllib.request de serie, así que puedes hacer peticiones reales sin instalar paquetes externos."
+                "text": "Una **API REST** intercambia datos usando URLs y métodos HTTP (`GET` para consultar, `POST` para crear, `DELETE` para borrar). Python trae `urllib.request` de serie, así que puedes hacer peticiones reales sin instalar nada externo."
+            },
+            {
+                "type": "p",
+                "text": "Lo que llega por la red son `bytes` crudos. Por eso el patrón estándar tiene tres pasos: abrir con `urllib.request.urlopen(url)`, convertir a texto con `resp.read().decode(\"utf-8\")` y transformar el texto JSON en listas o diccionarios de Python con `json.loads(...)` (la `s` final viene de *string*)."
             },
             {
                 "type": "table",
@@ -1482,8 +1723,8 @@ if callable(fn):
             },
             {
                 "type": "code",
-                "label": "GET con urllib.request y json",
-                "code": 'import json\nimport urllib.request\n\nurl = "http://127.0.0.1:8765/api/mock/libros"\nwith urllib.request.urlopen(url) as resp:\n    texto = resp.read().decode("utf-8")\n    libros = json.loads(texto)\n\nprint(resp.status, libros[0]["titulo"])'
+                "label": "GET con urllib.request y decodificación JSON",
+                "code": 'import json\nimport urllib.request\n\nurl = "http://127.0.0.1:8765/api/mock/libros"\nwith urllib.request.urlopen(url) as resp:\n    texto = resp.read().decode("utf-8")   # bytes de red -> cadena str\n    libros = json.loads(texto)            # texto JSON -> lista de dicts\n\nprint(resp.status, libros[0]["titulo"])   # 200 Python Fluido'
             },
             {
                 "type": "tip",
@@ -1561,16 +1802,31 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Para filtrar resultados en una API se añaden parámetros tras el signo ? (por ejemplo ?ciudad=Madrid). Usa urllib.parse.urlencode para escapar espacios, acentos o símbolos especiales. Si el servidor responde 404, urlopen lanza urllib.error.HTTPError."
+                "text": "Para filtrar resultados en una API se añaden **parámetros de consulta** (*query string*) tras el signo `?`, por ejemplo `?ciudad=Madrid`. Usa siempre `urllib.parse.urlencode({...})` para codificar espacios, tildes (`Málaga`) o símbolos especiales de forma segura."
+            },
+            {
+                "type": "p",
+                "text": "Si el servidor responde con un error HTTP (como `404 Not Found`), `urlopen` lanza `urllib.error.HTTPError`. Captúrala con `except urllib.error.HTTPError as err:` y comprueba `err.code` para devolver `None` ante un `404` y relanzar (`raise`) cualquier otro fallo inesperado."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["urllib.parse.urlencode(d)", "Convierte un dict en query string segura para URLs", 'urlencode({"ciudad": "Málaga"})'],
+                    ['f"{base}?{query}"', "Une la URL base con los parámetros tras ?", 'f"{BASE_URL}?{query}"'],
+                    ["urllib.error.HTTPError", "Excepción lanzada por urlopen ante códigos 4xx o 5xx", "except urllib.error.HTTPError as err:"],
+                    ["err.code", "Código numérico HTTP del error recibido (404, 500...)", "if err.code == 404: return None"],
+                    ["raise", "Dentro de except, relanza el error original sin ocultarlo", "else: raise"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Query string + manejo de 404",
-                "code": 'import json\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nparams = urllib.parse.urlencode({"ciudad": "Sevilla"})\nurl = f"http://127.0.0.1:8765/api/mock/clima?{params}"\n\ntry:\n    with urllib.request.urlopen(url) as resp:\n        datos = json.loads(resp.read().decode("utf-8"))\nexcept urllib.error.HTTPError as err:\n    if err.code == 404:\n        datos = None\n    else:\n        raise'
+                "label": "Query string segura + control de HTTP 404",
+                "code": 'import json\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\n# urlencode escapa tildes y espacios (ej. "Málaga" -> "M%C3%A1laga")\nparams = urllib.parse.urlencode({"ciudad": "Sevilla"})\nurl = f"http://127.0.0.1:8765/api/mock/clima?{params}"\n\ntry:\n    with urllib.request.urlopen(url) as resp:\n        datos = json.loads(resp.read().decode("utf-8"))\nexcept urllib.error.HTTPError as err:\n    if err.code == 404:       # ciudad no encontrada -> devolvemos None\n        datos = None\n    else:\n        raise                 # otro error (ej. 500) -> no lo ocultamos'
             },
             {
                 "type": "tip",
-                "text": "Si ocurre un HTTPError distinto de 404 (por ejemplo 500), relánzalo con raise para no esconder un problema del servidor."
+                "text": "Si ocurre un `HTTPError` distinto de `404` (por ejemplo `500`), relánzalo con `raise` para no esconder un problema real del servidor."
             }
         ],
         "quiz": {
@@ -1659,16 +1915,32 @@ if callable(fn):
         "theory": [
             {
                 "type": "p",
-                "text": "Para crear un recurso en una API usamos POST enviando el cuerpo JSON codificado en bytes UTF-8 junto con la cabecera Content-Type: application/json. Al recibir la respuesta 201 Created, la guardaremos en un archivo local para tener copia persistente."
+                "text": "Para crear un recurso nuevo en una API enviamos una petición `POST` con los datos en formato JSON. Como `urllib.request` envía `bytes` por la red, primero convertimos el diccionario a texto con `json.dumps(...)`, luego a bytes con `.encode(\"utf-8\")` y avisamos al servidor con la cabecera `Content-Type: application/json`."
+            },
+            {
+                "type": "p",
+                "text": "Este proyecto final reúne todo el curso: validas los campos con `.strip()` y `raise ValueError`, construyes un `urllib.request.Request(..., method=\"POST\")`, decodificas la respuesta `201 Created` con `json.loads(...)` y la guardas en disco con `json.dump(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Paso / herramienta", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["json.dumps(dict)", "Convierte un diccionario Python en texto JSON (str)", 'json.dumps({"titulo": "Idea"})'],
+                    ['.encode("utf-8")', "Convierte ese texto JSON en bytes para enviarlo por HTTP", 'json.dumps(datos).encode("utf-8")'],
+                    ["urllib.request.Request(...)", "Prepara la petición con URL, cuerpo data, cabeceras y método", 'Request(url, data=carga, headers=..., method="POST")'],
+                    ["Content-Type: application/json", "Cabecera que indica al servidor que el cuerpo es JSON", 'headers={"Content-Type": "application/json"}'],
+                    ["json.loads(texto)", "Convierte la respuesta JSON (str) en diccionario Python", 'json.loads(resp.read().decode("utf-8"))'],
+                    ["json.dump(dict, f, ...)", "Guarda el diccionario en un archivo local del disco", 'json.dump(creada, f, ensure_ascii=False, indent=2)'],
+                ]
             },
             {
                 "type": "code",
-                "label": "Construir una petición POST con urllib.request.Request",
-                "code": 'import json\nimport urllib.request\n\ncarga = json.dumps({"titulo": "Idea", "texto": "Probar POST"}).encode("utf-8")\nreq = urllib.request.Request(\n    "http://127.0.0.1:8765/api/mock/notas",\n    data=carga,\n    headers={"Content-Type": "application/json"},\n    method="POST",\n)\n\nwith urllib.request.urlopen(req) as resp:\n    creada = json.loads(resp.read().decode("utf-8"))\nprint(creada)'
+                "label": "Enviar POST en JSON y guardar la respuesta en disco",
+                "code": 'import json\nimport urllib.request\n\n# 1) Serializar diccionario -> texto JSON -> bytes UTF-8\ncarga = json.dumps({"titulo": "Idea", "texto": "Probar POST"}).encode("utf-8")\n\n# 2) Construir la petición POST con cabecera Content-Type\nreq = urllib.request.Request(\n    "http://127.0.0.1:8765/api/mock/notas",\n    data=carga,\n    headers={"Content-Type": "application/json"},\n    method="POST",\n)\n\n# 3) Enviar, leer la respuesta 201 y guardarla en disco\nwith urllib.request.urlopen(req) as resp:\n    creada = json.loads(resp.read().decode("utf-8"))\n\nwith open("ultima_nota.json", "w", encoding="utf-8") as f:\n    json.dump(creada, f, ensure_ascii=False, indent=2)'
             },
             {
                 "type": "tip",
-                "text": "En la pestaña «Archivos y API» puedes probar tanto GET como enviar un POST interactivo a /api/mock/notas y ver el archivo ultima_nota.json creado en tu carpeta."
+                "text": "En la pestaña «Archivos y API» puedes probar tanto `GET` como enviar un `POST` interactivo a `/api/mock/notas` y ver el archivo `ultima_nota.json` creado en tu carpeta."
             }
         ],
         "quiz": {

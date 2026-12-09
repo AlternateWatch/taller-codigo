@@ -78,35 +78,46 @@ LESSONS = [
         "theory": [
             {
                 "type": "p",
-                "text": "Visual Basic .NET destaca por su sintaxis legible y explícita: no lleva llaves ni punto y coma, y no distingue mayúsculas/minúsculas en identificadores. Con Option Infer On puedes omitir el tipo cuando es evidente, y para precios usa siempre Decimal con sufijo D (como 19.95D o 1.21D)."
+                "text": "Visual Basic .NET usa una sintaxis muy legible: en lugar de llaves `{}` y punto y coma `;`, los bloques se cierran con palabras claras como `End Function` o `End Sub`. Las variables se declaran con `Dim` y los valores fijos con `Const`; gracias a `Option Infer On`, puedes omitir el tipo cuando el valor inicial lo deja claro."
+            },
+            {
+                "type": "p",
+                "text": "Para trabajar con precios o dinero usa siempre el tipo `Decimal` añadiendo el sufijo `D` al número (por ejemplo `19.95D` o `1.21D`), así evitas errores de precisión decimal. Para insertar variables dentro de un texto usa cadenas interpoladas con `$\"...\"`."
             },
             {
                 "type": "table",
-                "headers": ["Sintaxis", "Significado", "Ejemplo"],
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
                 "rows": [
-                    ["Dim x As Integer", "Variable tipada", "Dim uds = 3"],
-                    ["Const IVA", "Constante inmutable", "Const IVA = 0.21D"],
-                    ["$\"Hola {n}\"", "Cadena interpolada", "$\"{uds}x {prod}\""],
-                    ["Math.Round", "Redondeo clásico", "AwayFromZero"],
+                    ["Dim x As Tipo", "Declara una variable (el tipo puede inferirse)", "Dim unidades As Integer = 3"],
+                    ["Const NOMBRE", "Declara una constante que no puede cambiar", "Const FactorIva As Decimal = 1.21D"],
+                    ["19.95D", "Sufijo D para literales Decimal (exactos para dinero)", "Dim precio As Decimal = 50D"],
+                    ["$\"Texto {x}\"", "Cadena interpolada: inserta variables o expresiones", "$\"{unidades}x {producto}\""],
+                    ["Math.Round(..., AwayFromZero)", "Redondea a los decimales indicados (0.005 sube)", "Math.Round(10.055D, 2, MidpointRounding.AwayFromZero)"],
+                    [".ToString(\"0.00\", CultureInfo.InvariantCulture)", "Formatea con 2 decimales y punto decimal fijo", "total.ToString(\"0.00\", CultureInfo.InvariantCulture)"],
                 ]
             },
             {
                 "type": "code",
-                "label": "Constantes, Decimal e InvariantCulture",
+                "label": "Constantes, Decimal, redondeo e interpolación",
                 "code": r'''Imports System
 Imports System.Globalization
 
+' Constante fija y variable Decimal (sufijo D)
 Const Iva As Decimal = 0.21D
 Dim precio As Decimal = 25.00D
+
+' Redondeo comercial a 2 decimales
 Dim total = Math.Round(
     precio * (1D + Iva), 2,
     MidpointRounding.AwayFromZero)
+
+' InvariantCulture asegura punto decimal ("30.25") en cualquier idioma
 Dim txt = total.ToString("0.00", CultureInfo.InvariantCulture)
 Console.WriteLine($"Total: {txt} EUR")'''
             },
             {
                 "type": "tip",
-                "text": "En Visual Basic los literales Decimal terminan en D (por ejemplo 1.21D), no en m como en C#. Para garantizar punto decimal independientemente del idioma de Windows usa CultureInfo.InvariantCulture."
+                "text": "En Visual Basic los nombres de variables y métodos no distinguen mayúsculas de minúsculas, pero escribirlos de forma coherente hace el código mucho más fácil de leer. Usa siempre `CultureInfo.InvariantCulture` al formatear precios para que salga punto decimal y no coma."
             }
         ],
         "quiz": {
@@ -188,22 +199,44 @@ Check("CrearEtiqueta formatea con 2 decimales e InvariantCulture", e1 = "2x Tecl
         "theory": [
             {
                 "type": "p",
-                "text": "Este entorno compila con Option Strict On: la buena práctica profesional en VB.NET. Impide mezclar texto y números por accidente (error BC30512) y te obliga a convertir de forma explícita y segura usando TryParse o CInt/CDec."
+                "text": "Este entorno compila con `Option Strict On`, la buena práctica profesional en VB.NET: impide que el programa mezcle texto y números por accidente y detecta errores de tipo al compilar. Para convertir un `String` en número sin riesgo de fallos usa `Integer.TryParse`, que devuelve `True` si pudo convertirlo y guarda el resultado en tu variable."
+            },
+            {
+                "type": "p",
+                "text": "En Visual Basic, la ausencia de valor se representa con `Nothing`. Antes de manipular cualquier cadena conviene comprobar `String.IsNullOrWhiteSpace(texto)` y luego aplicar métodos de limpieza como `.Trim()`, `.Replace(...)`, `.ToUpperInvariant()`, `.Split(...)` y `String.Join(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Option Strict On", "Bloquea conversiones implícitas inseguras al compilar", "Obliga a usar TryParse o CInt"],
+                    ["String.IsNullOrWhiteSpace(s)", "Devuelve True si s es Nothing, vacío o solo espacios", "If String.IsNullOrWhiteSpace(s) Then Return \"\""],
+                    ["Integer.TryParse(s, n)", "Intenta convertir s a Integer sin lanzar error", "Integer.TryParse(\"42\", numero)"],
+                    ["s.Replace(a, b) / .ToUpperInvariant()", "Reemplaza subcadenas y pasa a mayúsculas", "s.Replace(\"_\", \"\").ToUpperInvariant()"],
+                    ["s.Split(sep, RemoveEmptyEntries)", "Trocea un texto descartando huecos vacíos", "s.Split(\" \"c, StringSplitOptions.RemoveEmptyEntries)"],
+                    ["String.Join(sep, partes)", "Une un array o lista de textos con un separador", "String.Join(\"-\", partes)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Conversión segura con TryParse y limpieza de String",
+                "label": "Limpiar texto y convertir con TryParse",
                 "code": r'''Dim entrada As String = "  42 "
 Dim numero As Integer
-If Integer.TryParse(entrada.Trim(), numero) Then
+
+' TryParse devuelve True si la conversión funciona y rellena "numero"
+If Not String.IsNullOrWhiteSpace(entrada) AndAlso Integer.TryParse(entrada.Trim(), numero) Then
     Console.WriteLine($"Válido: {numero * 2}")
 Else
     Console.WriteLine("No es un entero")
-End If'''
+End If
+
+' Dividir colapsando múltiples espacios (" "c es un carácter Char) y volver a unir
+Dim partes = "  hola   vb  ".Split(" "c, StringSplitOptions.RemoveEmptyEntries)
+Console.WriteLine(String.Join("-", partes))  ' hola-vb'''
             },
             {
                 "type": "warn",
-                "text": "Para concatenar cadenas en VB.NET usa el operador & (o interpolación $\"...\"), nunca +: evita ambigüedades con sumas numéricas. Recuerda comprobar String.IsNullOrWhiteSpace(texto) antes de transformar."
+                "text": "Para concatenar cadenas en VB.NET usa `&` (o interpolación `$\"...\"`), nunca `+`: así evitas ambigüedades con sumas numéricas. Recuerda también que un carácter suelto lleva sufijo `c`, como `\" \"c`."
             }
         ],
         "quiz": {
@@ -289,25 +322,50 @@ Check("ParsearEnteroSeguro devuelve defecto con texto inválido o Nothing", Pars
         "theory": [
             {
                 "type": "p",
-                "text": "Select Case en Visual Basic es mucho más expresivo que el switch clásico: soporta rangos inclusivos (Case 5 To 6.99), comparaciones (Case Is >= 9) y listas de valores (Case 1, 2, 3), sin necesidad de escribir break."
+                "text": "En Visual Basic puedes tomar decisiones con `If ... Then ... ElseIf ... Else ... End If` o con `Select Case ... End Select`. `Select Case` es especialmente potente porque admite rangos inclusivos (`Case 0 To 15`), comparaciones (`Case Is >= 9`) y varias condiciones separadas por comas (`Case Is < 0, Is > 10`)."
+            },
+            {
+                "type": "p",
+                "text": "Las ramas de `Select Case` se evalúan de arriba abajo y solo se ejecuta la primera que coincida (no hace falta escribir ningún `break`). Para combinar condiciones en un `If`, usa siempre `AndAlso` y `OrElse`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Select Case x ... End Select", "Evalúa x contra varios casos en orden", "Select Case nota"],
+                    ["Case a To b", "Coincide si x está entre a y b (ambos incluidos)", "Case 0 To 15"],
+                    ["Case Is < 0, Is > 10", "Coincide si cumple alguna de las comparaciones", "Case Is >= 9"],
+                    ["Case Else", "Rama por defecto si no coincidió ningún caso", "Case Else"],
+                    ["AndAlso / OrElse", "Y / O lógicos en cortocircuito (no evalúan el segundo lado si no hace falta)", "If esVip OrElse total >= 60D Then"],
+                    ["If ... ElseIf ... Else", "Condicional encadenado clásico", "ElseIf subtotal >= 30D Then"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Select Case y operadores en cortocircuito",
+                "label": "Select Case con rangos e If con OrElse",
                 "code": r'''Select Case temperatura
-    Case Is < 0
-        Return "Helada"
-    Case 0 To 15
+    Case Is < 0, Is > 50    ' Varias condiciones separadas por coma
+        Return "Extrema"
+    Case 0 To 15            ' Rango inclusivo (0 y 15 incluidos)
         Return "Fresco"
     Case 16 To 28
         Return "Templado"
-    Case Else
+    Case Else               ' Cualquier otro valor
         Return "Caluroso"
-End Select'''
+End Select
+
+' OrElse detiene la evaluación si esVip ya es True
+If esVip OrElse subtotal >= 60D Then
+    Return 0D
+ElseIf subtotal >= 30D Then
+    Return 3.50D
+Else
+    Return 6.00D
+End If'''
             },
             {
                 "type": "tip",
-                "text": "Prefiere siempre AndAlso y OrElse frente a And y Or para condiciones lógicas: evalúan en cortocircuito (no ejecutan el lado derecho si el izquierdo ya decide el resultado)."
+                "text": "Prefiere siempre `AndAlso` y `OrElse` frente a `And` y `Or` para condiciones lógicas: `And` y `Or` evalúan ambos lados siempre, lo que puede provocar errores si el lado izquierdo comprobaba `Nothing`."
             }
         ],
         "quiz": {
@@ -408,23 +466,41 @@ Check("Tramos estándar: >=60 gratis, >=30 3.50D, <30 6.00D",
         "theory": [
             {
                 "type": "p",
-                "text": "En Visual Basic el límite superior de For i = 1 To n es inclusivo (incluye n). Puedes avanzar de dos en dos con Step 2 o retroceder con Step -1. Para colecciones, For Each evita errores de índice."
+                "text": "En Visual Basic, el bucle `For i = inicio To fin` incluye siempre el límite superior (`fin`). Con `Step` puedes elegir el salto (por ejemplo `Step 2` para pares o `Step -1` para contar hacia atrás). Si `inicio` ya supera a `fin` con `Step` positivo, el bucle simplemente no se ejecuta ninguna vez."
+            },
+            {
+                "type": "p",
+                "text": "Para recorrer cualquier colección (`IEnumerable(Of String)`, arrays o listas) sin preocuparte por índices usa `For Each`. Y recuerda que para comprobar si una referencia es o no `Nothing` se usan `Is Nothing` e `IsNot Nothing` (no `=`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["For i = a To b Step s", "Recorre desde a hasta b (ambos incluidos) saltando de s en s", "For i As Integer = 2 To 10 Step 2"],
+                    ["For Each x In col", "Recorre cada elemento de una colección sin usar índices", "For Each p In palabras"],
+                    ["Is Nothing / IsNot Nothing", "Comprueba si un objeto o cadena está ausente o presente", "If p IsNot Nothing Then"],
+                    ["Continue For / Exit For", "Salta a la siguiente vuelta o sale del bucle al instante", "If p = \"\" Then Continue For"],
+                    ["x += n", "Suma n a la variable x y guarda el resultado", "suma += i"],
+                ]
             },
             {
                 "type": "code",
-                "label": "For con Step y For Each",
-                "code": r'''For i As Integer = 10 To 0 Step -2
-    Console.Write($"{i} ")
+                "label": "For con Step y For Each seguro ante Nothing",
+                "code": r'''Dim suma As Integer = 0
+' Recorre 2, 4, 6, 8 y 10 (el 10 está incluido)
+For i As Integer = 2 To 10 Step 2
+    suma += i
 Next
 
-For Each item In {"VB", "C#", "WPF"}
-    If item = "C#" Then Continue For
-    Console.WriteLine(item)
+' Recorrer una colección ignorando elementos Nothing o vacíos
+For Each item In {"VB", Nothing, "  SQL "}
+    If item Is Nothing Then Continue For    ' Salta a la siguiente iteración
+    Console.WriteLine($"{item.Trim()} ({item.Trim().Length} letras)")
 Next'''
             },
             {
                 "type": "tip",
-                "text": "Usa Continue For para saltar a la siguiente iteración y Exit For para salir inmediatamente del bucle."
+                "text": "Usa `If palabras Is Nothing Then Return 0` al inicio de la función si la colección completa pudiera llegar como `Nothing`."
             }
         ],
         "quiz": {
@@ -512,24 +588,43 @@ Check("ContarLargas ignora espacios laterales y Nothing", ContarLargas(New Strin
         "theory": [
             {
                 "type": "p",
-                "text": "Visual Basic separa claramente un Sub (ejecuta una acción, equivalente a void) de una Function (devuelve un valor con Return). Por defecto los parámetros se pasan por valor (ByVal); si quieres modificar la variable del llamador usa ByRef."
+                "text": "Visual Basic distingue dos tipos de procedimientos: un `Sub` ejecuta una acción y no devuelve ningún valor (aunque puedes escribir `Return` a secas para salir antes), mientras que una `Function` siempre declara un tipo de retorno (`As Tipo`) y devuelve un resultado con `Return valor`."
+            },
+            {
+                "type": "p",
+                "text": "Por defecto los parámetros se pasan por valor (`ByVal`): el procedimiento recibe una copia y no altera la variable original. Si marcas un parámetro con `ByRef`, modificas directamente la variable que pasó quien llamó al procedimiento. Además, con `Optional` puedes definir valores por defecto."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Sub Nombre(...)", "Procedimiento que ejecuta acciones sin devolver valor", "Public Sub AplicarBonus(...)"],
+                    ["Function Nombre(...) As Tipo", "Función que calcula y devuelve un valor", "Public Function Saludar(...) As String"],
+                    ["ByVal (por defecto)", "Recibe una copia; cambiarlo no afecta fuera", "incremento As Integer"],
+                    ["ByRef", "Recibe la variable original; cambiarlo la modifica fuera", "ByRef puntos As Integer"],
+                    ["Optional p As Tipo = val", "Parámetro opcional con valor por defecto (va al final)", "Optional tope As Integer = 100"],
+                    ["If(cond, si, no)", "Expresión condicional en una línea", "If(exclamacion, \"!\", \"\")"],
+                    ["Math.Min(a, b)", "Devuelve el menor de dos números (útil para topes)", "Math.Min(puntos + inc, tope)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Parámetros Optional y paso ByRef",
-                "code": r'''Public Function Repetir(texto As String, Optional veces As Integer = 2) As String
-    Return String.Join(" ", Enumerable.Repeat(texto, veces))
+                "label": "Function con Optional, If(...) en línea y Sub con ByRef",
+                "code": r'''Public Function Etiqueta(nombre As String, Optional urgente As Boolean = False) As String
+    ' If(condición, valorSi, valorNo) elige el sufijo en una línea
+    Dim marca = If(urgente, "!", "")
+    Return $"{nombre.Trim()}{marca}"
 End Function
 
-Public Sub Intercambiar(ByRef a As Integer, ByRef b As Integer)
-    Dim tmp = a
-    a = b
-    b = tmp
+Public Sub Limitar(ByRef valor As Integer, incremento As Integer, Optional tope As Integer = 100)
+    ' Return sin valor sale del Sub inmediatamente
+    If incremento <= 0 Then Return
+    valor = Math.Min(valor + incremento, tope)   ' Modifica la variable original
 End Sub'''
             },
             {
                 "type": "tip",
-                "text": "También puedes pasar argumentos con nombre usando `:=`, por ejemplo FormatearSaludo(\"Ana\", exclamacion:=True)."
+                "text": "Puedes pasar argumentos por nombre usando `:=` para saltarte otros opcionales, por ejemplo `AplicarBonus(pts, 15, tope:=200)` o `FormatearSaludo(\"Ana\", exclamacion:=True)`."
             }
         ],
         "quiz": {
@@ -618,12 +713,28 @@ Check("Ignora incrementos negativos y acepta tope personalizado", p2 = 55, $"Obt
         "theory": [
             {
                 "type": "p",
-                "text": "Valida las entradas al inicio de tus funciones lanzando ArgumentException o ArgumentOutOfRangeException. Cuando captures errores con Try ... Catch, atrapa siempre la excepción más específica posible y usa Finally para tareas de limpieza."
+                "text": "Cuando una función recibe un dato inválido (como una edad negativa), lo correcto es avisar de inmediato lanzando una excepción con `Throw New ...` (por ejemplo `ArgumentOutOfRangeException` si un número se sale del rango permitido o `ArgumentException` si un argumento no cumple una regla)."
+            },
+            {
+                "type": "p",
+                "text": "Para manejar errores previstos sin que el programa se cierre, envuelve el código en `Try ... Catch ... Finally ... End Try`: captura siempre la excepción más concreta posible y usa `Finally` para acciones que deben ejecutarse siempre, haya error o no."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Throw New ArgumentOutOfRangeException(...)", "Lanza un error indicando que un valor está fuera de rango", "Throw New ArgumentOutOfRangeException(NameOf(edad), \"Inválida\")"],
+                    ["NameOf(param)", "Devuelve el nombre exacto de la variable como texto", "NameOf(edad)"],
+                    ["Try ... Catch ex As Tipo", "Ejecuta el bloque y atrapa solo el tipo de error indicado", "Catch ex As FormatException"],
+                    ["Finally", "Bloque que se ejecuta siempre al salir del Try", "Cerrar registros o limpiar estado"],
+                    ["Math.Round(x, 2)", "Redondea un Double a 2 decimales", "Math.Round(a / b, 2)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Validar y capturar excepciones",
+                "label": "Validar entradas y capturar excepciones",
                 "code": r'''If precio < 0D Then
+    ' NameOf(precio) devuelve "precio" y se mantiene sincronizado si renombras el parámetro
     Throw New ArgumentOutOfRangeException(NameOf(precio), "No puede ser negativo.")
 End If
 
@@ -631,12 +742,16 @@ Try
     Dim n = Integer.Parse(texto)
     Return n
 Catch ex As FormatException
+    ' Solo entra aquí si el texto no era un número válido
     Return 0
+Finally
+    ' Se ejecuta siempre, tanto si hubo excepción como si no
+    Console.WriteLine("Intento finalizado")
 End Try'''
             },
             {
-                "type": "tip",
-                "text": "El operador NameOf(parametro) devuelve el nombre exacto del parámetro como String y se actualiza si lo renombras."
+                "type": "warn",
+                "text": "En .NET, dividir un `Double` entre `0.0` NO lanza `DivideByZeroException`: devuelve `Infinity` (o `NaN`). Por eso, al dividir `Double`, comprueba antes `If b = 0.0 Then Return 0.0`."
             }
         ],
         "quiz": {
@@ -734,22 +849,42 @@ Check("DividirSeguro controla b=0 y redondea a 2 decimales", DividirSeguro(10, 0
         "theory": [
             {
                 "type": "p",
-                "text": "En VB.NET el constructor siempre se llama Sub New(...). Las propiedades autoimplementadas (Public ReadOnly Property Nombre As String) se inicializan en el constructor y no pueden modificarse desde fuera; si solo quieres modificarlas desde dentro de la clase usa un campo privado (_saldo) y una Property ReadOnly."
+                "text": "Una clase (`Public Class ... End Class`) agrupa datos y las operaciones que trabajan con ellos. En Visual Basic, el constructor —el método especial que se ejecuta al crear un objeto con `New`— siempre se llama `Sub New(...)` y es el lugar ideal para validar los datos iniciales."
+            },
+            {
+                "type": "p",
+                "text": "Para proteger el estado interno, expón los datos con `ReadOnly Property`: si es autoimplementada (`Public ReadOnly Property Titular As String`), solo se asigna en `Sub New`; si necesita cambiar mediante métodos de la propia clase, guárdala en un campo privado (`Private _saldo As Decimal`) y devuélvela desde un bloque `Get`."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Public Class Nombre", "Define un nuevo tipo de objeto", "Public Class CuentaBancaria"],
+                    ["Private _campo As Tipo", "Dato interno solo accesible dentro de la clase", "Private _saldo As Decimal"],
+                    ["Public ReadOnly Property", "Propiedad que se puede leer fuera, pero no reasignar", "Public ReadOnly Property Titular As String"],
+                    ["Public Sub New(...)", "Constructor que inicializa y valida el objeto", "Public Sub New(titular As String)"],
+                    ["Me.Propiedad", "Se refiere al objeto actual para distinguir de parámetros", "Me.Titular = titular.Trim()"],
+                    ["Dim x As New Clase(...)", "Crea una instancia llamando a Sub New", "Dim c As New CuentaBancaria(\"Elena\", 100D)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Clase con estado encapsulado",
+                "label": "Clase con validación en Sub New y estado encapsulado",
                 "code": r'''Public Class Contador
-    Private _valor As Integer
-    Public ReadOnly Property Nombre As String
-    Public ReadOnly Property Valor As Integer
+    Private _valor As Integer                     ' Solo la clase puede modificar _valor
+    Public ReadOnly Property Nombre As String     ' Solo se asigna una vez en Sub New
+
+    Public ReadOnly Property Valor As Integer     ' Lectura pública del campo privado
         Get
             Return _valor
         End Get
     End Property
 
     Public Sub New(nombre As String, Optional inicial As Integer = 0)
-        Me.Nombre = nombre
+        If String.IsNullOrWhiteSpace(nombre) Then
+            Throw New ArgumentException("Nombre obligatorio.", NameOf(nombre))
+        End If
+        Me.Nombre = nombre.Trim()                 ' Me distingue la propiedad del parámetro
         _valor = inicial
     End Sub
 
@@ -760,7 +895,7 @@ End Class'''
             },
             {
                 "type": "tip",
-                "text": "La referencia a la instancia actual en VB.NET es `Me` (equivalente a `this` en C# o `self` en Python)."
+                "text": "La palabra clave `Me` apunta siempre a la instancia actual de la clase. Úsala cuando un parámetro del constructor tenga el mismo nombre que una propiedad (como `Me.Titular = titular`)."
             }
         ],
         "quiz": {
@@ -899,21 +1034,44 @@ Check("Valida titular vacío y depósito <= 0 con excepciones", badInit AndAlso 
         "theory": [
             {
                 "type": "p",
-                "text": "En Visual Basic los tipos genéricos usan paréntesis con la palabra clave `Of`: List(Of String) y Dictionary(Of String, Integer). Para acceder a elementos también se usan paréntesis: lista(0) o mapa(\"clave\")."
+                "text": "En Visual Basic las colecciones genéricas se escriben con paréntesis y la palabra clave `Of`: `List(Of String)` para una lista ordenada que crece sola y `Dictionary(Of String, Integer)` para pares clave-valor. Para leer o escribir un elemento también se usan paréntesis: `lista(0)` o `mapa(\"vb\") = 3`."
+            },
+            {
+                "type": "p",
+                "text": "Al recorrer un diccionario con `For Each kv In mapa`, cada elemento tiene `kv.Key` (clave) y `kv.Value` (valor). Si necesitas buscar el elemento ganador u ordenar entradas, puedes usar los métodos de `System.Linq` junto con pequeñas funciones anónimas (`Function(kv) kv.Value`)."
+            },
+            {
+                "type": "table",
+                "headers": ["Sintaxis / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["List(Of T)", "Lista dinámica de elementos de tipo T", "Dim nombres As New List(Of String)()"],
+                    ["Dictionary(Of K, V)", "Mapa que asocia claves únicas K con valores V", "New Dictionary(Of String, Integer)(StringComparer.Ordinal)"],
+                    ["mapa.TryGetValue(k, val)", "Busca la clave k en un solo paso y guarda su valor en val", "mapa.TryGetValue(clave, actual)"],
+                    ["mapa(k) = nuevoValor", "Inserta la clave k si no existe o actualiza su valor", "mapa(clave) = actual + 1"],
+                    ["Function(x) expr", "Función corta en línea (lambda) para indicar por qué campo ordenar", "Function(kv) kv.Value"],
+                    [".OrderByDescending(...).ThenBy(...)", "Ordena de mayor a menor y desempata por un segundo criterio", "mapa.OrderByDescending(Function(kv) kv.Value).ThenBy(Function(kv) kv.Key, StringComparer.Ordinal).First().Key"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Inicializar y actualizar un Dictionary",
-                "code": r'''Dim conteo As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
-For Each tag In {"vb", "SQL", "vb"}
+                "label": "Contar con Dictionary y ordenar con lambdas",
+                "code": r'''Dim conteo As New Dictionary(Of String, Integer)(StringComparer.Ordinal)
+
+For Each tag In {"VB", "SQL", " vb "}
+    Dim clave = tag.Trim().ToLowerInvariant()
     Dim actual As Integer = 0
-    conteo.TryGetValue(tag, actual)
-    conteo(tag) = actual + 1
-Next'''
+    conteo.TryGetValue(clave, actual)    ' Si no existe, actual sigue valiendo 0
+    conteo(clave) = actual + 1
+Next
+
+' Mayor frecuencia primero; si hay empate, orden alfabético por clave
+Dim top = conteo.OrderByDescending(Function(kv) kv.Value).
+                 ThenBy(Function(kv) kv.Key, StringComparer.Ordinal).
+                 First().Key'''
             },
             {
                 "type": "tip",
-                "text": "TryGetValue evita hacer dos búsquedas en el diccionario (ContainsKey + indexado)."
+                "text": "`TryGetValue` busca la clave una sola vez (evita hacer `ContainsKey` y luego volver a buscar con `mapa(clave)`). Antes de llamar a `.First()`, comprueba siempre `If mapa Is Nothing OrElse mapa.Count = 0 Then Return \"\"`."
             }
         ],
         "quiz": {
@@ -1012,23 +1170,46 @@ Check("Desempata alfabéticamente y maneja vacío", PalabraMasFrecuente(empate) 
         "theory": [
             {
                 "type": "p",
-                "text": "Una de las mayores joyas de Visual Basic es su soporte nativo de LINQ con cláusulas `Aggregate`, `Group By ... Into Sum(...)`, `Order By ... Descending`, `Skip` y `Take` directamente en el lenguaje."
+                "text": "Visual Basic integra **LINQ** directamente en el lenguaje con una sintaxis muy parecida a SQL: `From ... Where ... Order By ... Select ...`. Permite filtrar, ordenar y agrupar listas de objetos en memoria sin escribir bucles manuales."
+            },
+            {
+                "type": "p",
+                "text": "Las consultas LINQ usan **ejecución diferida**: no calculan el resultado hasta que las recorres o las materializas con `.ToList()` o `.ToDictionary(...)`. Además, en VB puedes agregar totales directamente dentro de `Group ... By ... Into Suma = Sum(...)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Cláusula / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["From p In coleccion", "Define la variable p para recorrer la colección", "From p In pedidos"],
+                    ["Where condicion", "Filtra solo los elementos que cumplen la condición", "Where p.Pagado AndAlso p.Total >= 50D"],
+                    ["Order By campo Descending", "Ordena de mayor a menor (sin Descending es ascendente)", "Order By p.Total Descending"],
+                    ["Select expr", "Elige qué campo o proyección devolver", "Select p.Cliente"],
+                    ["Group p By k = ... Into ...", "Agrupa por clave y calcula agregados como Sum o Count", "Group p By cli = p.Cliente Into Suma = Sum(p.Total)"],
+                    [".Distinct() / .ToList()", "Elimina duplicados y convierte la consulta en List(Of T)", "(From ... Select p.Cliente).Distinct().ToList()"],
+                    [".ToDictionary(fClave, fValor)", "Materializa la consulta en un Dictionary(Of K, V)", "q.ToDictionary(Function(x) x.cli, Function(x) x.Suma)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Filtrar, ordenar y agrupar con LINQ en VB",
-                "code": r'''Dim vip = (From p In pedidos
+                "label": "Filtrar, quitar duplicados y agrupar con LINQ en VB",
+                "code": r'''' Filtrar pagados >= 50, ordenar de mayor a menor, quitar duplicados y pasar a List
+Dim vip = (From p In pedidos
            Where p.Pagado AndAlso p.Total >= 50D
            Order By p.Total Descending
-           Select p.Cliente).ToList()
+           Select p.Cliente).Distinct().ToList()
 
+' Agrupar pedidos pagados por cliente y sumar su importe
 Dim porCliente = From p In pedidos
-                 Group p By c = p.Cliente Into Total = Sum(p.Total)
-                 Select c, Total'''
+                 Where p.Pagado
+                 Group p By cli = p.Cliente Into Suma = Sum(p.Total)
+                 Select cli, Suma
+
+' Convertir el resultado agrupado en Dictionary(Of String, Decimal)
+Dim totales = porCliente.ToDictionary(Function(x) x.cli, Function(x) x.Suma)'''
             },
             {
                 "type": "tip",
-                "text": "Fíjate en `Into Total = Sum(p.Total)`: Visual Basic permite funciones de agregación directamente en el `Group By`, aún más conciso que en C#."
+                "text": "Cuando encadenas un método como `.Distinct()` o `.ToList()` después de una consulta `From ... Select`, envuelve la consulta entre paréntesis: `(From ... Select ...).Distinct().ToList()`."
             }
         ],
         "quiz": {
@@ -1157,24 +1338,44 @@ Check("Maneja lista vacía sin errores", ClientesPagadosTop(New List(Of Pedido)(
         "theory": [
             {
                 "type": "p",
-                "text": "Todo recurso que implementa IDisposable (como StreamReader, StreamWriter o SqliteConnection) debe abrirse con `Using ... End Using`. Así .NET cierra el archivo automáticamente aunque ocurra una excepción."
+                "text": "Cuando abres un archivo o una conexión a base de datos, el sistema operativo reserva un recurso que debes cerrar al terminar. En Visual Basic el bloque `Using ... End Using` garantiza que el recurso se cierra automáticamente al salir, incluso si ocurre una excepción a mitad."
+            },
+            {
+                "type": "p",
+                "text": "Para leer texto línea a línea sin cargar todo el archivo en memoria usa `File.ReadLines(ruta, Encoding.UTF8)` (comprobando antes `File.Exists(ruta)`). Para añadir líneas al final de un archivo sin borrar lo anterior, abre un `StreamWriter` con `append:=True` y `New UTF8Encoding(False)`."
+            },
+            {
+                "type": "table",
+                "headers": ["Clase / método", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Using r As New ... End Using", "Abre un recurso y lo cierra automáticamente al salir", "Using sw As New StreamWriter(...)"],
+                    ["File.Exists(ruta)", "Comprueba si el archivo existe antes de leerlo", "If Not File.Exists(ruta) Then Return 0"],
+                    ["File.ReadLines(ruta, Encoding.UTF8)", "Lee un archivo UTF-8 línea a línea bajo demanda", "For Each linea In File.ReadLines(ruta, Encoding.UTF8)"],
+                    ["StreamWriter(ruta, append:=True, ...)", "Añade texto al final del archivo sin sobrescribirlo", "New StreamWriter(ruta, append:=True, encoding:=New UTF8Encoding(False))"],
+                    ["New UTF8Encoding(False)", "Codificación UTF-8 sin marca BOM (máxima compatibilidad)", "encoding:=New UTF8Encoding(False)"],
+                    ["s.StartsWith(prefijo)", "Comprueba si un texto empieza por un carácter o prefijo", "t.StartsWith(\"#\") OrElse t.StartsWith(\"'\")"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Leer en streaming y añadir líneas UTF-8",
-                "code": r'''Using sr As New StreamReader("tareas.txt", Encoding.UTF8)
-    While Not sr.EndOfStream
-        Console.WriteLine(sr.ReadLine())
-    End While
-End Using
+                "label": "Leer líneas UTF-8 y añadir eventos con Using",
+                "code": r'''If File.Exists("tareas.txt") Then
+    ' ReadLines recorre línea a línea sin cargar el archivo entero en RAM
+    For Each linea In File.ReadLines("tareas.txt", Encoding.UTF8)
+        Dim t = linea.Trim()
+        If String.IsNullOrEmpty(t) OrElse t.StartsWith("#") Then Continue For
+        Console.WriteLine(t)
+    Next
+End If
 
+' append:=True añade al final; UTF8Encoding(False) evita la marca BOM
 Using sw As New StreamWriter("auditoria.log", append:=True, encoding:=New UTF8Encoding(False))
     sw.WriteLine("[INFO] Proceso completado")
 End Using'''
             },
             {
                 "type": "tip",
-                "text": "`File.ReadLines(ruta, Encoding.UTF8)` lee línea a línea bajo demanda sin cargar todo el archivo en RAM."
+                "text": "El BOM (Byte Order Mark) son 3 bytes invisibles al inicio del archivo que algunas herramientas no esperan. Pasar `False` en `New UTF8Encoding(False)` escribe UTF-8 limpio y compatible con cualquier sistema."
             }
         ],
         "quiz": {
@@ -1267,23 +1468,44 @@ Check("RegistrarEvento añade líneas sin sobrescribir", lineas.SequenceEqual({"
         "theory": [
             {
                 "type": "p",
-                "text": "Al procesar archivos CSV con precios decimales (`12.50`), pasa siempre `NumberStyles.Number` y `CultureInfo.InvariantCulture` a `Decimal.TryParse`. Si usas la configuración regional española por defecto, `12.50` podría interpretarse como `1250`."
+                "text": "Un archivo CSV guarda datos en filas separadas por comas y suele tener una primera línea de cabecera que puedes saltar con `.Skip(1)`. Al procesar filas reales conviene validar siempre que la línea no esté vacía, tenga suficientes columnas y sus números se puedan parsear sin errores."
+            },
+            {
+                "type": "p",
+                "text": "Cuando un CSV trae decimales con punto (`12.50`), pasa siempre `NumberStyles.Number` y `CultureInfo.InvariantCulture` a `Decimal.TryParse`. Si usas la configuración regional de un sistema en español (donde la coma es decimal), `12.50` podría interpretarse mal como `1250`."
+            },
+            {
+                "type": "table",
+                "headers": ["Método / sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    [".Skip(1)", "Salta la primera línea (la cabecera del CSV)", "File.ReadLines(ruta, Encoding.UTF8).Skip(1)"],
+                    ["linea.Split(\",\"c)", "Divide la fila por comas usando el literal Char ','", "Dim cols = linea.Split(\",\"c)"],
+                    ["Decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, v)", "Convierte decimales con punto de forma segura", "Decimal.TryParse(cols(1).Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, precio)"],
+                    ["Integer.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, v)", "Convierte enteros de forma segura", "Integer.TryParse(cols(2).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, uds)"],
+                    ["File.WriteAllLines(ruta, lineas, enc)", "Crea o sobrescribe un archivo con un array de líneas", "File.WriteAllLines(rutaSalida, salida, New UTF8Encoding(False))"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Saltar cabecera y validar columnas CSV",
+                "label": "Saltar cabecera, validar columnas y guardar resumen",
                 "code": r'''For Each linea In File.ReadLines("ventas.csv", Encoding.UTF8).Skip(1)
-    Dim cols = linea.Split(","c)
+    If String.IsNullOrWhiteSpace(linea) Then Continue For
+    Dim cols = linea.Split(","c)                ' ","c es Char, no String
     If cols.Length < 3 Then Continue For
+
     Dim precio As Decimal
+    ' InvariantCulture asegura que el punto '.' sea siempre separador decimal
     If Not Decimal.TryParse(cols(1).Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, precio) Then
         Continue For
     End If
-Next'''
+Next
+
+' Guardar varias líneas en UTF-8 sin BOM
+File.WriteAllLines("resumen.txt", {"filas=3", "total=137.00"}, New UTF8Encoding(False))'''
             },
             {
                 "type": "warn",
-                "text": "En VB.NET un literal `Char` lleva el sufijo `c`: `\",\"c` (sin la `c` es un `String` y `Option Strict On` lo distinguirá)."
+                "text": "En VB.NET un carácter individual (`Char`) lleva el sufijo `c`: `\",\"c`. Sin la `c` es un `String` y, con `Option Strict On`, `Split` exige distinguir ambos tipos."
             }
         ],
         "quiz": {
@@ -1384,22 +1606,45 @@ Check("Guarda filas=3 y total=137.00 en el archivo de salida", existe AndAlso li
         "theory": [
             {
                 "type": "p",
-                "text": "Visual Basic comparte toda la biblioteca estándar de .NET 10, incluido `System.Text.Json`. Activa `PropertyNameCaseInsensitive = True` al leer JSON en minúsculas/camelCase hacia propiedades PascalCase de VB."
+                "text": "Con `System.Text.Json` puedes convertir texto JSON en objetos de tus clases VB (**deserializar**) y volver a convertir tus objetos en texto JSON (**serializar**). Como en JSON las claves suelen venir en minúsculas (`\"precio\"`) y en VB las propiedades empiezan en mayúscula (`Precio`), activa `PropertyNameCaseInsensitive = True` al leer."
+            },
+            {
+                "type": "p",
+                "text": "Al escribir JSON para humanos o APIs, configura `WriteIndented = True` (añade saltos de línea y sangría) y `PropertyNamingPolicy = JsonNamingPolicy.CamelCase` (convierte `Nombre` en `\"nombre\"`). Para leer o guardar el archivo completo de golpe usa `File.ReadAllText` y `File.WriteAllText`."
+            },
+            {
+                "type": "table",
+                "headers": ["Clase / opción", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["File.ReadAllText(ruta, Encoding.UTF8)", "Lee todo el contenido del archivo como un único String", "Dim raw = File.ReadAllText(rutaJson, Encoding.UTF8)"],
+                    ["JsonSerializer.Deserialize(Of T)(raw, opts)", "Convierte texto JSON en una instancia u lista de tipo T", "JsonSerializer.Deserialize(Of List(Of ProductoDto))(raw, opts)"],
+                    ["JsonSerializer.Serialize(obj, opts)", "Convierte un objeto o lista a texto JSON", "JsonSerializer.Serialize(activos, opts)"],
+                    ["PropertyNameCaseInsensitive = True", "Ignora mayúsculas/minúsculas al emparejar claves JSON", ".PropertyNameCaseInsensitive = True"],
+                    ["WriteIndented / CamelCase", "Formatea con sangría y exporta claves en camelCase", ".PropertyNamingPolicy = JsonNamingPolicy.CamelCase"],
+                    ["If(valor, respaldo)", "Si valor es Nothing, devuelve respaldo", "If(items, New List(Of ProductoDto)())"],
+                    [".Where(...) / .Sum(...)", "Filtra elementos o suma un cálculo sobre cada objeto", "items.Sum(Function(p) p.Precio * p.Stock)"],
+                ]
             },
             {
                 "type": "code",
-                "label": "Deserializar y serializar JSON",
+                "label": "Deserializar, filtrar y serializar JSON en disco",
                 "code": r'''Dim opts As New JsonSerializerOptions With {
-    .PropertyNameCaseInsensitive = True,
-    .WriteIndented = True,
+    .PropertyNameCaseInsensitive = True,           ' Acepta "nombre" para la propiedad Nombre
+    .WriteIndented = True,                         ' Salida legible con saltos de línea
     .PropertyNamingPolicy = JsonNamingPolicy.CamelCase
 }
-Dim items = JsonSerializer.Deserialize(Of List(Of ProductoDto))(texto, opts)
-Dim json = JsonSerializer.Serialize(items, opts)'''
+
+Dim raw = File.ReadAllText("productos.json", Encoding.UTF8)
+' Si el JSON fuera "null", If(...) evita trabajar con Nothing
+Dim items = If(JsonSerializer.Deserialize(Of List(Of ProductoDto))(raw, opts), New List(Of ProductoDto)())
+Dim activos = items.Where(Function(p) p.Stock > 0).ToList()
+
+Dim json = JsonSerializer.Serialize(activos, opts)
+File.WriteAllText("en_stock.json", json, New UTF8Encoding(False))'''
             },
             {
                 "type": "tip",
-                "text": "Si el texto JSON contiene `null`, `Deserialize` puede devolver `Nothing`: usa `If(lista, New List(Of ProductoDto)())`."
+                "text": "Puedes declarar una única instancia `Private ReadOnly _opts As New JsonSerializerOptions With {...}` en el módulo y reutilizarla en todas tus funciones."
             }
         ],
         "quiz": {
@@ -1523,19 +1768,46 @@ Check("Excluye productos con stock = 0 (2 elementos)", leidos IsNot Nothing AndA
         "theory": [
             {
                 "type": "p",
-                "text": "Nunca concatenes valores del usuario dentro de una sentencia SQL: usa siempre parámetros (`@titulo`, `@autor`) con `cmd.Parameters.AddWithValue`. Además de evitar inyección SQL, gestiona comillas y tipos automáticamente."
+                "text": "Con `Microsoft.Data.Sqlite` puedes leer y modificar bases de datos SQLite reales directamente desde VB.NET. El flujo siempre sigue tres pasos dentro de bloques `Using`: abrir la conexión (`SqliteConnection`), preparar un comando (`conn.CreateCommand()`) y ejecutarlo."
+            },
+            {
+                "type": "p",
+                "text": "Nunca pegues variables dentro del texto SQL con `&` o `$\"...\"`: usa siempre parámetros (`@titulo`, `@min`) con `cmd.Parameters.AddWithValue`. Así evitas ataques de inyección SQL y manejas automáticamente comillas simples como `O'Reilly`."
+            },
+            {
+                "type": "table",
+                "headers": ["Método / objeto", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["New SqliteConnection(\"Data Source=...\")", "Prepara la conexión al archivo .db (luego llama a conn.Open())", "Using conn As New SqliteConnection($\"Data Source={rutaDb}\")"],
+                    ["conn.CreateCommand()", "Crea un comando SQL asociado a la conexión", "Using cmd = conn.CreateCommand()"],
+                    ["cmd.Parameters.AddWithValue(\"@p\", val)", "Vincula un valor seguro a un parámetro SQL", "cmd.Parameters.AddWithValue(\"@titulo\", titulo)"],
+                    ["cmd.ExecuteNonQuery()", "Ejecuta sentencias sin tabla de resultado (INSERT, UPDATE, CREATE)", "cmd.ExecuteNonQuery()"],
+                    ["cmd.ExecuteReader()", "Ejecuta un SELECT y devuelve un lector fila a fila", "Using reader = cmd.ExecuteReader()"],
+                    ["reader.Read() / reader.GetString(0)", "Avanza a la siguiente fila y lee la columna 0 como texto", "While reader.Read() : lista.Add(reader.GetString(0))"],
+                ]
             },
             {
                 "type": "code",
-                "label": "INSERT y SELECT parametrizados en VB.NET",
+                "label": "INSERT y SELECT parametrizados en SQLite",
                 "code": r'''Using conn As New SqliteConnection("Data Source=biblioteca.db")
     conn.Open()
-    Using cmd = conn.CreateCommand()
-        cmd.CommandText = "SELECT titulo FROM libros WHERE paginas >= @min ORDER BY paginas DESC"
-        cmd.Parameters.AddWithValue("@min", 300)
-        Using reader = cmd.ExecuteReader()
+
+    ' 1) INSERT sin devolver filas: ExecuteNonQuery()
+    Using cmdIns = conn.CreateCommand()
+        cmdIns.CommandText = "INSERT INTO libros (titulo, autor, paginas) VALUES (@titulo, @autor, @paginas)"
+        cmdIns.Parameters.AddWithValue("@titulo", "O'Reilly SQL")
+        cmdIns.Parameters.AddWithValue("@autor", "M. Autor")
+        cmdIns.Parameters.AddWithValue("@paginas", 320)
+        cmdIns.ExecuteNonQuery()
+    End Using
+
+    ' 2) SELECT leyendo filas: ExecuteReader()
+    Using cmdSel = conn.CreateCommand()
+        cmdSel.CommandText = "SELECT titulo FROM libros WHERE paginas >= @min ORDER BY paginas DESC"
+        cmdSel.Parameters.AddWithValue("@min", 300)
+        Using reader = cmdSel.ExecuteReader()
             While reader.Read()
-                Console.WriteLine(reader.GetString(0))
+                Console.WriteLine(reader.GetString(0))   ' Columna 0 = titulo
             End While
         End Using
     End Using
@@ -1543,7 +1815,7 @@ End Using'''
             },
             {
                 "type": "tip",
-                "text": "Después de ejecutar tu código, abre la pestaña «Archivos y API» para inspeccionar las filas reales actualizadas dentro de biblioteca.db."
+                "text": "Después de ejecutar tu código, abre la pestaña «Archivos y API» para inspeccionar las filas reales guardadas dentro de `biblioteca.db`."
             }
         ],
         "quiz": {
@@ -1661,22 +1933,49 @@ Check("Devuelve lista vacía si ninguno alcanza el mínimo", ListarTitulosDesdeP
         "theory": [
             {
                 "type": "p",
-                "text": "En este proyecto final integras todo el curso de Visual Basic .NET: consumo HTTP asíncrono con `HttpClient`, deserialización con `System.Text.Json`, persistencia transaccional en SQLite (`INSERT OR REPLACE`) y generación de un informe en disco."
+                "text": "En este proyecto final combinas todo lo aprendido: descargar JSON de una API local con `HttpClient` de forma asíncrona (`Async Function ... As Task(Of Integer)` y `Await`), deserializarlo, guardarlo en SQLite dentro de una transacción y generar un informe en disco."
+            },
+            {
+                "type": "p",
+                "text": "Cuando insertas varias filas en SQLite, envuélvelas en una **transacción** (`conn.BeginTransaction()` y `tx.Commit()`): evita escribir a disco en cada fila (es muchísimo más rápido) y garantiza atomicidad (se guardan todas o ninguna si algo falla). Usar `INSERT OR REPLACE` evita errores de clave duplicada si ejecutas la sincronización más de una vez."
+            },
+            {
+                "type": "table",
+                "headers": ["Elemento / sintaxis", "Qué hace", "Ejemplo"],
+                "rows": [
+                    ["Async Function ... As Task(Of T)", "Función asíncrona que promete devolver un valor de tipo T", "Public Async Function SincronizarAsync(...) As Task(Of Integer)"],
+                    ["Await _http.GetStringAsync(url)", "Descarga el cuerpo HTTP sin bloquear el programa", "Dim body = Await _http.GetStringAsync(urlApi)"],
+                    ["CREATE TABLE IF NOT EXISTS ...", "Crea la tabla solo si todavía no existe", "CREATE TABLE IF NOT EXISTS libros_sync (...)"],
+                    ["Using tx = conn.BeginTransaction()", "Inicia una transacción atómica (asigna cmd.Transaction = tx)", "cmd.Transaction = tx ... tx.Commit()"],
+                    ["INSERT OR REPLACE INTO ...", "Inserta la fila o la actualiza si ya existe ese id", "INSERT OR REPLACE INTO libros_sync (id, ...) VALUES (@id, ...)"],
+                    [".OrderBy(Function(l) l.Id).ToList()", "Ordena los objetos por Id ascendente", "libros.OrderBy(Function(l) l.Id).ToList()"],
+                ]
             },
             {
                 "type": "code",
-                "label": "GET asíncrono y transacción SQLite en VB",
-                "code": r'''Dim json = Await _http.GetStringAsync(url)
-Dim libros = JsonSerializer.Deserialize(Of List(Of LibroApi))(json, opts)
+                "label": "Flujo completo: GET asíncrono, transacción SQLite e informe",
+                "code": r'''' 1) Descargar JSON de la API y deserializar
+Dim body = Await _http.GetStringAsync(url)
+Dim libros = If(JsonSerializer.Deserialize(Of List(Of LibroApi))(body, opts), New List(Of LibroApi)())
+Dim ordenados = libros.OrderBy(Function(l) l.Id).ToList()
 
+' 2) Guardar todos los libros en una sola transacción SQLite
 Using tx = conn.BeginTransaction()
-    ' Ejecutar comandos con cmd.Transaction = tx
-    tx.Commit()
-End Using'''
+    Using cmd = conn.CreateCommand()
+        cmd.Transaction = tx                                ' Vincula el comando a la transacción
+        cmd.CommandText = "INSERT OR REPLACE INTO libros_sync (id, titulo, autor, categoria) VALUES (@id, @t, @a, @c)"
+        ' ... añadir parámetros y ejecutar cmd.ExecuteNonQuery() por cada libro ...
+    End Using
+    tx.Commit()                                             ' Confirma todos los cambios a la vez
+End Using
+
+' 3) Escribir el informe en disco (UTF-8 sin BOM)
+Dim lineas = ordenados.Select(Function(l) $"{l.Id}|{l.Titulo}|{l.Categoria}").ToArray()
+File.WriteAllLines(rutaInforme, lineas, New UTF8Encoding(False))'''
             },
             {
                 "type": "tip",
-                "text": "Puedes reutilizar `CREATE TABLE IF NOT EXISTS libros_sync (id INTEGER PRIMARY KEY, titulo TEXT NOT NULL, autor TEXT NOT NULL, categoria TEXT NOT NULL)` para que la función sea idempotente."
+                "text": "Si declaras los parámetros una sola vez antes del bucle `For Each` (con `cmd.Parameters.Add(\"@id\", SqliteType.Integer)`) y solo actualizas `.Value` en cada vuelta, el bucle es más limpio y rápido."
             }
         ],
         "quiz": {
