@@ -1163,42 +1163,46 @@ s.dispose()
         "module": "Navigation 3, ViewModel y Side Effects",
         "level": "Avanzado",
         "duration": "9 min",
-        "title": "Navigation 3: destinos type-safe, Back Stack y NavDisplay",
-        "summary": "Controla tú mismo la pila de navegación con destinos tipados (sin strings mágicos) y renderízala con NavDisplay.",
+        "title": "Navigation 3: destinos (@Serializable + NavKey), Back Stack y NavDisplay",
+        "summary": "Crea destinos tipados con @Serializable y NavKey, controla la back stack con rememberNavBackStack y pinta pantallas desacopladas con NavDisplay y entryProvider.",
         "theory": [
             {
                 "type": "p",
-                "text": "En Navigation 3 el historial de pantallas (*back stack*) es simplemente una lista mutable normal que tú controlas. Cada pantalla se representa con un tipo Kotlin (`data object` si no lleva datos, `data class` si lleva argumentos como un `id`), evitando errores de escribir mal una ruta de texto."
+                "text": "En Navigation 3 la app es dueña de una lista de claves llamada *back stack* (pila de navegación). Cada destino es un tipo Kotlin marcado con `@Serializable` que implementa `NavKey` (`data object` si no lleva datos extra, `data class` si lleva argumentos). Avanzar es `backStack.add(Destino)` y volver es `backStack.removeLastOrNull()`."
             },
             {
                 "type": "table",
                 "headers": ["Pieza", "Qué hace"],
                 "rows": [
-                    ["backStack.add(Destino)", "Abre una nueva pantalla poniéndola encima de la pila"],
-                    ["backStack.removeLastOrNull()", "Vuelve a la pantalla anterior quitando la última"],
-                    ["NavDisplay(...)", "Observa el backStack y pinta la pantalla que está arriba del todo"],
-                    ["entryProvider { entry<Ruta> { ... } }", "Registra cada destino con su pantalla de forma tipada (sin when manual)"],
+                    ["@Serializable + NavKey", "Identifica un destino tipado y permite guardar/restaurar la pila"],
+                    ["rememberNavBackStack(Inicio)", "Crea la back stack observable empezando en el destino inicial"],
+                    ["backStack.add(Destino)", "Añade un destino al final de la pila (navegar hacia delante)"],
+                    ["backStack.removeLastOrNull()", "Quita el último destino (volver atrás; comprueba size > 1 antes)"],
+                    ["NavDisplay(...)", "Observa la back stack y muestra el destino que está arriba del todo"],
+                    ["entryProvider { entry<T> { ... } }", "Conecta cada tipo de destino con su pantalla @Composable"],
                 ],
             },
             {
                 "type": "code",
-                "label": "Destinos type-safe + NavDisplay con entryProvider",
+                "label": "Destinos NavKey + rememberNavBackStack + pantallas desacopladas",
                 "code": (
-                    'sealed interface Ruta\n'
-                    'data object Lista : Ruta\n'
-                    'data class Detalle(val productoId: Int) : Ruta\n\n'
+                    '@Serializable\n'
+                    'data object PlacesList : NavKey\n\n'
+                    '@Serializable\n'
+                    'data object CreatePlan : NavKey\n\n'
                     '@Composable\n'
                     'fun AppNav() {\n'
-                    '    val backStack = remember { mutableListOf<Ruta>(Lista) }\n'
+                    '    val backStack = rememberNavBackStack(PlacesList)\n'
                     '    NavDisplay(\n'
                     '        backStack = backStack,\n'
                     '        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },\n'
                     '        entryProvider = entryProvider {\n'
-                    '            entry<Lista> {\n'
-                    '                Button(onClick = { backStack.add(Detalle(42)) }) { Text("Ver #42") }\n'
+                    '            entry<PlacesList> {\n'
+                    '                // La pantalla recibe un callback, no toca la backStack directamente\n'
+                    '                PlacesListScreen(onCreatePlanClick = { backStack.add(CreatePlan) })\n'
                     '            }\n'
-                    '            entry<Detalle> { ruta ->\n'
-                    '                Text("Detalle producto ${ruta.productoId}")\n'
+                    '            entry<CreatePlan> {\n'
+                    '                CreatePlanScreen(onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() })\n'
                     '            }\n'
                     '        }\n'
                     '    )\n'
@@ -1207,66 +1211,469 @@ s.dispose()
             },
             {
                 "type": "tip",
-                "text": "Nunca dejes el `backStack` vacío al pulsar atrás: comprueba siempre `if (backStack.size > 1)` antes de llamar a `removeLastOrNull()`."
+                "text": "Mantén tus pantallas desacopladas: pasa callbacks claros como `onCreatePlanClick: () -> Unit` o `onBackClick: () -> Unit` en vez de pasar la `backStack` entera a cada pantalla. Y comprueba siempre `if (backStack.size > 1)` antes de llamar a `removeLastOrNull()`."
             },
         ],
         "quiz": {
-            "question": "¿Cómo navegas a una pantalla de detalle con id = 7 en Navigation 3?",
+            "question": "¿Cómo navegas a un destino CreatePlan en Navigation 3?",
             "options": [
-                "Construyendo una URL string como \"detalle/7\" y parseándola manualmente",
-                "Añadiendo la instancia tipada (ej. Detalle(7)) directamente al backStack",
+                "Construyendo una ruta en texto como \"create_plan\" con NavController",
+                "Añadiendo el destino tipado directamente a la pila: backStack.add(CreatePlan)",
                 "Llamando a startActivity con un Intent implícito",
             ],
             "answer": 1,
-            "explanation": "En Navigation 3 tú gestionas el backStack como una lista de claves tipadas: add(Detalle(7)) navega adelante y removeLastOrNull() vuelve atrás.",
+            "explanation": "En Navigation 3 tu app controla la back stack: add(Destino) navega hacia delante y removeLastOrNull() vuelve atrás.",
         },
-        "task": "Define destinos type-safe (Inicio y DetalleCurso(val id: Int, val titulo: String)) y construye AppCursosNav(backStack: MutableList<Destino>) con NavDisplay.",
+        "task": "Define dos destinos `@Serializable` que implementen `NavKey` (`PlacesList` y `CreatePlan`), sus pantallas desacopladas con callbacks (`PlacesListScreen` y `CreatePlanScreen`) y conéctalos en `AppPlacesNav()` con `rememberNavBackStack`, `NavDisplay` y `entryProvider`.",
         "requirements": [
-            "Define sealed interface Destino, data object Inicio : Destino y data class DetalleCurso(val id: Int, val titulo: String) : Destino.",
-            "En AppCursosNav(backStack: MutableList<Destino>), usa NavDisplay(backStack = backStack, onBack = { if (backStack.size > 1) backStack.removeLastOrNull() }, entryProvider = ...).",
-            "Para Inicio: muestra Text(\"Cursos\") y un Button que añade DetalleCurso(7, \"Compose\") al backStack con Text(\"Abrir Compose\").",
-            "Para DetalleCurso: muestra Text(\"Curso #${d.id}: ${d.titulo}\") y un Button(\"Volver\") que saca el último elemento del backStack si size > 1.",
+            "Define `@Serializable data object PlacesList : NavKey` y `@Serializable data object CreatePlan : NavKey`.",
+            "`PlacesListScreen(onCreatePlanClick: () -> Unit)` muestra `Text(\"Lugares\")` y un `Button(onClick = onCreatePlanClick) { Text(\"Crear plan\") }`.",
+            "`CreatePlanScreen(onBackClick: () -> Unit)` muestra `Text(\"Nuevo plan\")` y un `Button(onClick = onBackClick) { Text(\"Volver\") }`.",
+            "`AppPlacesNav()` crea `val backStack = rememberNavBackStack(PlacesList)` y configura `NavDisplay` con `onBack` seguro (`if (backStack.size > 1) backStack.removeLastOrNull()`) y `entryProvider { entry<PlacesList> { ... }; entry<CreatePlan> { ... } }`.",
         ],
-        "starter_code": '''sealed interface Destino
-data object Inicio : Destino
-data class DetalleCurso(val id: Int, val titulo: String) : Destino
+        "starter_code": '''@Serializable
+data object PlacesList : NavKey
+
+@Serializable
+data object CreatePlan : NavKey
 
 @Composable
-fun AppCursosNav(backStack: MutableList<Destino>) {
-    // Configura NavDisplay con Inicio y DetalleCurso
+fun PlacesListScreen(onCreatePlanClick: () -> Unit) {
+    // Muestra Text("Lugares") y Button("Crear plan")
+}
+
+@Composable
+fun CreatePlanScreen(onBackClick: () -> Unit) {
+    // Muestra Text("Nuevo plan") y Button("Volver")
+}
+
+@Composable
+fun AppPlacesNav() {
+    // Crea rememberNavBackStack(PlacesList) y conecta NavDisplay + entryProvider
 }
 
 fun main() {
-    val pila = mutableListOf<Destino>(Inicio)
-    println(renderCompose { AppCursosNav(pila) })
+    println(renderCompose { AppPlacesNav() })
 }
 ''',
         "hints": [
-            "Usa entryProvider = entryProvider { entry<Inicio> { ... }; entry<DetalleCurso> { destino -> ... } }.",
-            "En el botón Volver de DetalleCurso comprueba if (backStack.size > 1) backStack.removeLastOrNull().",
+            "En AppPlacesNav crea `val backStack = rememberNavBackStack(PlacesList)` y pasa `entryProvider = entryProvider { entry<PlacesList> { PlacesListScreen(onCreatePlanClick = { backStack.add(CreatePlan) }) }; entry<CreatePlan> { CreatePlanScreen(onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) } }`.",
+            "Recuerda no dejar la pila vacía al volver: comprueba `if (backStack.size > 1) backStack.removeLastOrNull()`.",
         ],
-        "solution": '''sealed interface Destino
-data object Inicio : Destino
-data class DetalleCurso(val id: Int, val titulo: String) : Destino
+        "solution": '''@Serializable
+data object PlacesList : NavKey
+
+@Serializable
+data object CreatePlan : NavKey
 
 @Composable
-fun AppCursosNav(backStack: MutableList<Destino>) {
+fun PlacesListScreen(onCreatePlanClick: () -> Unit) {
+    Column {
+        Text("Lugares")
+        Button(onClick = onCreatePlanClick) {
+            Text("Crear plan")
+        }
+    }
+}
+
+@Composable
+fun CreatePlanScreen(onBackClick: () -> Unit) {
+    Column {
+        Text("Nuevo plan")
+        Button(onClick = onBackClick) {
+            Text("Volver")
+        }
+    }
+}
+
+@Composable
+fun AppPlacesNav() {
+    val backStack = rememberNavBackStack(PlacesList)
     NavDisplay(
         backStack = backStack,
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
         entryProvider = entryProvider {
-            entry<Inicio> {
+            entry<PlacesList> {
+                PlacesListScreen(
+                    onCreatePlanClick = { backStack.add(CreatePlan) }
+                )
+            }
+            entry<CreatePlan> {
+                CreatePlanScreen(
+                    onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() }
+                )
+            }
+        }
+    )
+}
+
+fun main() {
+    println(renderCompose { AppPlacesNav() })
+}
+''',
+        "sandbox_files": {},
+        "api_endpoints": [],
+        "tests_code": r'''
+val s = composeTree { AppPlacesNav() }
+check("Empieza en PlacesList mostrando 'Lugares'", s.root.hasText("Lugares"), "Textos: ${s.root.allTexts()}")
+s.root.findAll("Button").first().click()
+s.recompose()
+check("Al pulsar 'Crear plan' navega a CreatePlan mostrando 'Nuevo plan'",
+    s.root.hasText("Nuevo plan") && s.root.findAll("NavDisplay").first().props["depth"] == 2,
+    "Textos=${s.root.allTexts()}, depth=${s.root.findAll("NavDisplay").first().props["depth"]}")
+s.root.findAll("Button").first().click()
+s.recompose()
+check("Al pulsar 'Volver' quita CreatePlan y regresa a 'Lugares' (depth=1)",
+    s.root.hasText("Lugares") && s.root.findAll("NavDisplay").first().props["depth"] == 1,
+    "Textos=${s.root.allTexts()}, depth=${s.root.findAll("NavDisplay").first().props["depth"]}")
+s.dispose()
+''',
+    },
+    {
+        "id": "kt-23-compose-nav3-entryprovider",
+        "index": 24,
+        "module": "Navigation 3, ViewModel y Side Effects",
+        "level": "Avanzado",
+        "duration": "9 min",
+        "title": "Navigation 3: destinos type-safe con argumentos (data class)",
+        "summary": "Pasa IDs tipados a pantallas de detalle con @Serializable data class : NavKey y desacopla la lista con callbacks.",
+        "theory": [
+            {
+                "type": "p",
+                "text": "Usa `data object` cuando un destino no necesita datos (`PlacesList`, `CreatePlan`), y `data class` cuando la pantalla necesita saber qué elemento mostrar (por ejemplo `PlaceDetail(val placeId: String)`). Así la navegación es *type-safe*: el compilador comprueba que pasas el argumento con su tipo exacto y no construyes rutas en texto."
+            },
+            {
+                "type": "table",
+                "headers": ["Concepto", "Qué hacer"],
+                "rows": [
+                    ["data object : NavKey", "Destinos fijos sin argumentos (Inicio, Perfil, Crear)"],
+                    ["data class : NavKey", "Destinos con argumentos tipados (ej. PlaceDetail(val placeId: String))"],
+                    ["Solo IDs pequeños", "Pasa el id (placeId), NO el objeto Place completo ni lambdas/ViewModels"],
+                    ["entry<PlaceDetail> { dest -> }", "Recibe la instancia del destino para leer dest.placeId"],
+                    ["Pantallas desacopladas", "La lista emite onPlaceClick(place) y el detalle emite onBackClick()"],
+                ],
+            },
+            {
+                "type": "code",
+                "label": "Flujo lista -> detalle con argumentos type-safe",
+                "code": (
+                    'data class Place(val id: String, val name: String)\n\n'
+                    '@Serializable data object PlacesList : NavKey\n'
+                    '@Serializable data class PlaceDetail(val placeId: String) : NavKey\n\n'
+                    '@Composable\n'
+                    'fun AppPlacesDetail(places: List<Place>) {\n'
+                    '    val backStack = rememberNavBackStack(PlacesList)\n'
+                    '    NavDisplay(\n'
+                    '        backStack = backStack,\n'
+                    '        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },\n'
+                    '        entryProvider = entryProvider {\n'
+                    '            entry<PlacesList> {\n'
+                    '                PlacesListScreen(\n'
+                    '                    places = places,\n'
+                    '                    onPlaceClick = { place -> backStack.add(PlaceDetail(placeId = place.id)) }\n'
+                    '                )\n'
+                    '            }\n'
+                    '            entry<PlaceDetail> { destination ->\n'
+                    '                PlaceDetailScreen(\n'
+                    '                    placeId = destination.placeId,\n'
+                    '                    onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() }\n'
+                    '                )\n'
+                    '            }\n'
+                    '        }\n'
+                    '    )\n'
+                    '}'
+                ),
+            },
+            {
+                "type": "warn",
+                "text": "Evita meter el objeto completo (`val place: Place`) dentro del destino: pasa solo el identificador (`placeId: String`) y carga el elemento a partir de ese id. Mantiene la back stack pequeña y los datos siempre actualizados."
+            },
+        ],
+        "quiz": {
+            "question": "¿Qué debes pasar como argumento a un destino PlaceDetail en Navigation 3?",
+            "options": [
+                "El identificador mínimo (ej. placeId: String) para cargar el elemento a partir de ese id",
+                "El objeto Place completo junto con el ViewModel y un callback onBack",
+                "Una ruta en texto como \"place_detail/42\" para parsearla con split()",
+            ],
+            "answer": 0,
+            "explanation": "Los destinos deben guardar solo claves/IDs pequeños y serializables; los callbacks se pasan a los composables, nunca a la back stack.",
+        },
+        "task": "Implementa un flujo lista -> detalle type-safe con `PlacesList` (`data object`), `PlaceDetail(val placeId: String)` (`data class`), pantallas desacopladas (`PlacesScreen` y `PlaceDetailScreen`) y `AppLugaresNav(places)`.",
+        "requirements": [
+            "Define `@Serializable data object PlacesList : NavKey` y `@Serializable data class PlaceDetail(val placeId: String) : NavKey`.",
+            "`PlacesScreen(places: List<Place>, onPlaceClick: (Place) -> Unit)` muestra `Text(\"Lugares\")` y un `Button` por cada lugar con `Text(place.name)` que invoca `onPlaceClick(place)`.",
+            "`PlaceDetailScreen(placeId: String, onBackClick: () -> Unit)` muestra `Text(\"Detalle: $placeId\")` y un `Button(onClick = onBackClick) { Text(\"Volver\") }`.",
+            "`AppLugaresNav(places: List<Place>)` usa `rememberNavBackStack(PlacesList)`, `NavDisplay` y `entryProvider { entry<PlacesList> { ... }; entry<PlaceDetail> { destination -> ... } }`.",
+        ],
+        "starter_code": '''data class Place(val id: String, val name: String)
+
+@Serializable
+data object PlacesList : NavKey
+
+@Serializable
+data class PlaceDetail(val placeId: String) : NavKey
+
+@Composable
+fun PlacesScreen(places: List<Place>, onPlaceClick: (Place) -> Unit) {
+    // Pinta Text("Lugares") y un Button por cada place llamando a onPlaceClick(place)
+}
+
+@Composable
+fun PlaceDetailScreen(placeId: String, onBackClick: () -> Unit) {
+    // Pinta Text("Detalle: $placeId") y Button("Volver")
+}
+
+@Composable
+fun AppLugaresNav(places: List<Place>) {
+    // Conecta rememberNavBackStack(PlacesList) + NavDisplay + entryProvider
+}
+
+fun main() {
+    val muestra = listOf(Place("place-42", "Casa Lucio"), Place("place-7", "Museo del Prado"))
+    println(renderCompose { AppLugaresNav(muestra) })
+}
+''',
+        "hints": [
+            "En entry<PlacesList> pasa `onPlaceClick = { place -> backStack.add(PlaceDetail(placeId = place.id)) }`.",
+            "En entry<PlaceDetail> recibe `{ destination -> PlaceDetailScreen(placeId = destination.placeId, onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) }`.",
+        ],
+        "solution": '''data class Place(val id: String, val name: String)
+
+@Serializable
+data object PlacesList : NavKey
+
+@Serializable
+data class PlaceDetail(val placeId: String) : NavKey
+
+@Composable
+fun PlacesScreen(places: List<Place>, onPlaceClick: (Place) -> Unit) {
+    Column {
+        Text("Lugares")
+        places.forEach { place ->
+            Button(onClick = { onPlaceClick(place) }) {
+                Text(place.name)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaceDetailScreen(placeId: String, onBackClick: () -> Unit) {
+    Column {
+        Text("Detalle: $placeId")
+        Button(onClick = onBackClick) {
+            Text("Volver")
+        }
+    }
+}
+
+@Composable
+fun AppLugaresNav(places: List<Place>) {
+    val backStack = rememberNavBackStack(PlacesList)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+        entryProvider = entryProvider {
+            entry<PlacesList> {
+                PlacesScreen(
+                    places = places,
+                    onPlaceClick = { place -> backStack.add(PlaceDetail(placeId = place.id)) },
+                )
+            }
+            entry<PlaceDetail> { destination ->
+                PlaceDetailScreen(
+                    placeId = destination.placeId,
+                    onBackClick = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                )
+            }
+        }
+    )
+}
+
+fun main() {
+    val muestra = listOf(Place("place-42", "Casa Lucio"), Place("place-7", "Museo del Prado"))
+    println(renderCompose { AppLugaresNav(muestra) })
+}
+''',
+        "sandbox_files": {},
+        "api_endpoints": [],
+        "tests_code": r'''
+val muestra = listOf(Place("place-42", "Casa Lucio"), Place("place-7", "Museo del Prado"))
+val s = composeTree { AppLugaresNav(muestra) }
+check("Empieza en PlacesList mostrando 'Lugares' y los nombres",
+    s.root.hasText("Lugares") && s.root.hasText("Casa Lucio") && s.root.hasText("Museo del Prado"),
+    "Textos: ${s.root.allTexts()}")
+s.root.findAll("Button").first().click()
+s.recompose()
+check("Pulsar el primer lugar abre PlaceDetail con placeId='place-42'",
+    s.root.hasText("Detalle: place-42") && s.root.findAll("NavDisplay").first().props["depth"] == 2,
+    "Textos: ${s.root.allTexts()}")
+s.root.findAll("Button").first().click()
+s.recompose()
+check("Pulsar 'Volver' regresa a PlacesList (depth=1)",
+    s.root.hasText("Lugares") && s.root.findAll("NavDisplay").first().props["depth"] == 1,
+    "Textos: ${s.root.allTexts()}")
+s.dispose()
+''',
+    },
+    {
+        "id": "kt-23b-compose-nav3-arquitectura",
+        "index": 25,
+        "module": "Navigation 3, ViewModel y Side Effects",
+        "level": "Avanzado",
+        "duration": "9 min",
+        "title": "Navigation 3: arquitectura limpia con AppDestination y navigateBack()",
+        "summary": "Agrupa todos los destinos bajo sealed interface AppDestination : NavKey, usa rememberNavBackStack<AppDestination> y centraliza navigateBack().",
+        "theory": [
+            {
+                "type": "p",
+                "text": "Cuando la app crece a varias pantallas, conviene agrupar todos los destinos bajo una interfaz sellada común: `@Serializable sealed interface AppDestination : NavKey`. Así `rememberNavBackStack<AppDestination>(PlacesList)` expresa qué tipos pueden vivir en la pila, y una sola función local `navigateBack()` protege tanto el gesto del sistema (`onBack`) como los botones de volver."
+            },
+            {
+                "type": "table",
+                "headers": ["Regla de arquitectura", "Cómo aplicarla"],
+                "rows": [
+                    ["Interfaz común", "@Serializable sealed interface AppDestination : NavKey"],
+                    ["Back stack persistente", "val backStack = rememberNavBackStack<AppDestination>(PlacesList)"],
+                    ["Función navigateBack()", "if (backStack.size > 1) backStack.removeLastOrNull() reutilizada en onBack y en cada pantalla"],
+                    ["Pantallas independientes", "Reciben callbacks (onCreatePlanClick, onPlaceClick, onBackClick), nunca la backStack"],
+                    ["No mezclar estado de UI", "La back stack solo guarda claves/IDs; el estado del formulario vive en rememberSaveable o ViewModel"],
+                ],
+            },
+            {
+                "type": "code",
+                "label": "Raíz de navegación limpia con AppDestination y navigateBack()",
+                "code": (
+                    '@Serializable\n'
+                    'sealed interface AppDestination : NavKey\n\n'
+                    '@Serializable data object PlacesList : AppDestination\n'
+                    '@Serializable data object CreatePlan : AppDestination\n'
+                    '@Serializable data class PlaceDetail(val placeId: String) : AppDestination\n\n'
+                    '@Composable\n'
+                    'fun JuntosApp() {\n'
+                    '    val backStack = rememberNavBackStack<AppDestination>(PlacesList)\n\n'
+                    '    fun navigateBack() {\n'
+                    '        if (backStack.size > 1) backStack.removeLastOrNull()\n'
+                    '    }\n\n'
+                    '    NavDisplay(\n'
+                    '        backStack = backStack,\n'
+                    '        onBack = { navigateBack() },\n'
+                    '        entryProvider = entryProvider {\n'
+                    '            entry<PlacesList> {\n'
+                    '                PlacesListScreen(\n'
+                    '                    onCreatePlanClick = { backStack.add(CreatePlan) },\n'
+                    '                    onPlaceClick = { id -> backStack.add(PlaceDetail(placeId = id)) },\n'
+                    '                )\n'
+                    '            }\n'
+                    '            entry<CreatePlan> {\n'
+                    '                CreatePlanScreen(onBackClick = { navigateBack() })\n'
+                    '            }\n'
+                    '            entry<PlaceDetail> { destination ->\n'
+                    '                PlaceDetailScreen(placeId = destination.placeId, onBackClick = { navigateBack() })\n'
+                    '            }\n'
+                    '        }\n'
+                    '    )\n'
+                    '}'
+                ),
+            },
+            {
+                "type": "warn",
+                "text": "No guardes datos de un formulario (`name`, `city`, `isLoading`) dentro del destino `CreatePlan`: la back stack solo identifica en qué pantalla estamos, no sustituye el estado de la pantalla."
+            },
+        ],
+        "quiz": {
+            "question": "¿Por qué conviene crear `@Serializable sealed interface AppDestination : NavKey` y una función `navigateBack()` en la composable raíz?",
+            "options": [
+                "Para guardar los textos de todos los formularios dentro de la back stack",
+                "Para agrupar los destinos del flujo bajo un tipo común y reutilizar la misma protección `size > 1` al volver desde sistema y UI",
+                "Porque `NavDisplay` no acepta más de dos pantallas sin `sealed interface`",
+            ],
+            "answer": 1,
+            "explanation": "Una interfaz común organiza el flujo y centralizar `navigateBack()` garantiza que nunca se elimine el destino inicial de la pila.",
+        },
+        "task": "Construye `JuntosNavApp()` con `@Serializable sealed interface AppDestination : NavKey` (`PlacesList`, `CreatePlan`, `PlaceDetail(val placeId: String)`), `rememberNavBackStack<AppDestination>(PlacesList)`, `navigateBack()` y `entryProvider`.",
+        "requirements": [
+            "Define `@Serializable sealed interface AppDestination : NavKey` con `PlacesList`, `CreatePlan` y `PlaceDetail(val placeId: String)`.",
+            "En `JuntosNavApp()` crea `val backStack = rememberNavBackStack<AppDestination>(PlacesList)` y la función local `navigateBack()` que solo hace `removeLastOrNull()` si `backStack.size > 1`.",
+            "`entry<PlacesList>`: muestra `Text(\"Inicio\")`, un `Button(\"Crear plan\")` que añade `CreatePlan` y un `Button(\"Ver p-1\")` que añade `PlaceDetail(\"p-1\")`.",
+            "`entry<CreatePlan>`: muestra `Text(\"Crear plan\")` y `Button(\"Volver\")` llamando a `navigateBack()`.",
+            "`entry<PlaceDetail>`: muestra `Text(\"Lugar ${destination.placeId}\")` y `Button(\"Volver\")` llamando a `navigateBack()`.",
+        ],
+        "starter_code": '''@Serializable
+sealed interface AppDestination : NavKey
+
+@Serializable
+data object PlacesList : AppDestination
+
+@Serializable
+data object CreatePlan : AppDestination
+
+@Serializable
+data class PlaceDetail(val placeId: String) : AppDestination
+
+@Composable
+fun JuntosNavApp() {
+    // Crea rememberNavBackStack<AppDestination>(PlacesList), navigateBack() y NavDisplay
+}
+
+fun main() {
+    println(renderCompose { JuntosNavApp() })
+}
+''',
+        "hints": [
+            "Define `fun navigateBack() { if (backStack.size > 1) backStack.removeLastOrNull() }` dentro de `JuntosNavApp()` y pásala a `onBack` y a los botones `Volver`.",
+            "Usa `entryProvider { entry<PlacesList> { ... }; entry<CreatePlan> { ... }; entry<PlaceDetail> { destination -> ... } }`.",
+        ],
+        "solution": '''@Serializable
+sealed interface AppDestination : NavKey
+
+@Serializable
+data object PlacesList : AppDestination
+
+@Serializable
+data object CreatePlan : AppDestination
+
+@Serializable
+data class PlaceDetail(val placeId: String) : AppDestination
+
+@Composable
+fun JuntosNavApp() {
+    val backStack = rememberNavBackStack<AppDestination>(PlacesList)
+
+    fun navigateBack() {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+    }
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { navigateBack() },
+        entryProvider = entryProvider {
+            entry<PlacesList> {
                 Column {
-                    Text("Cursos")
-                    Button(onClick = { backStack.add(DetalleCurso(7, "Compose")) }) {
-                        Text("Abrir Compose")
+                    Text("Inicio")
+                    Button(onClick = { backStack.add(CreatePlan) }) {
+                        Text("Crear plan")
+                    }
+                    Button(onClick = { backStack.add(PlaceDetail("p-1")) }) {
+                        Text("Ver p-1")
                     }
                 }
             }
-            entry<DetalleCurso> { destino ->
+            entry<CreatePlan> {
                 Column {
-                    Text("Curso #${destino.id}: ${destino.titulo}")
-                    Button(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
+                    Text("Crear plan")
+                    Button(onClick = { navigateBack() }) {
+                        Text("Volver")
+                    }
+                }
+            }
+            entry<PlaceDetail> { destination ->
+                Column {
+                    Text("Lugar ${destination.placeId}")
+                    Button(onClick = { navigateBack() }) {
                         Text("Volver")
                     }
                 }
@@ -1276,175 +1683,27 @@ fun AppCursosNav(backStack: MutableList<Destino>) {
 }
 
 fun main() {
-    val pila = mutableListOf<Destino>(Inicio)
-    println(renderCompose { AppCursosNav(pila) })
+    println(renderCompose { JuntosNavApp() })
 }
 ''',
         "sandbox_files": {},
         "api_endpoints": [],
         "tests_code": r'''
-val pila = mutableListOf<Destino>(Inicio)
-val s = composeTree { AppCursosNav(pila) }
-check("Empieza en Inicio mostrando 'Cursos'", s.root.hasText("Cursos") && pila.size == 1, "Textos: ${s.root.allTexts()}")
+val s = composeTree { JuntosNavApp() }
+check("Empieza en PlacesList mostrando 'Inicio'", s.root.hasText("Inicio"), "Textos: ${s.root.allTexts()}")
+val btnsHome = s.root.findAll("Button")
+btnsHome[0].click()
+s.recompose()
+check("Abre CreatePlan (depth=2)", s.root.hasText("Crear plan") && s.root.findAll("NavDisplay").first().props["depth"] == 2, "Textos: ${s.root.allTexts()}")
 s.root.findAll("Button").first().click()
 s.recompose()
-check("Navegar añade DetalleCurso(7, 'Compose') al backStack y muestra sus argumentos",
-    pila.last() == DetalleCurso(7, "Compose") && s.root.hasText("Curso #7: Compose"),
-    "Pila=$pila, textos=${s.root.allTexts()}")
+check("Volver desde CreatePlan regresa a Inicio (depth=1)", s.root.hasText("Inicio") && s.root.findAll("NavDisplay").first().props["depth"] == 1, "Textos: ${s.root.allTexts()}")
+s.root.findAll("Button")[1].click()
+s.recompose()
+check("Abre PlaceDetail('p-1') mostrando 'Lugar p-1'", s.root.hasText("Lugar p-1") && s.root.findAll("NavDisplay").first().props["depth"] == 2, "Textos: ${s.root.allTexts()}")
 s.root.findAll("Button").first().click()
 s.recompose()
-check("Volver saca DetalleCurso y regresa a Inicio", pila == listOf<Destino>(Inicio) && s.root.hasText("Cursos"), "Pila=$pila")
-s.dispose()
-''',
-    },
-    {
-        "id": "kt-23-compose-nav3-entryprovider",
-        "index": 24,
-        "module": "Navigation 3, ViewModel y Side Effects",
-        "level": "Avanzado",
-        "duration": "8 min",
-        "title": "Navigation 3: entryProvider DSL y rememberNavBackStack",
-        "summary": "Escala tu navegación con NavKey, back stack persistente (rememberNavBackStack) y el DSL modular entryProvider.",
-        "theory": [
-            {
-                "type": "p",
-                "text": "Cuando una app crece a decenas de pantallas, un bloque when gigante acopla todos los módulos en un solo archivo. Navigation 3 ofrece dos piezas clave para escalar:"
-            },
-            {
-                "type": "table",
-                "headers": ["Pieza", "Qué aporta"],
-                "rows": [
-                    ["NavKey + rememberNavBackStack(...)", "Marca destinos serializables y crea un back stack que sobrevive a cambios de configuración y muerte de proceso en Android"],
-                    ["entryProvider { entry<Ruta> { ... } }", "DSL tipado donde cada destino se registra por clase concreta sin escribir when manuales"],
-                ],
-            },
-            {
-                "type": "code",
-                "label": "Back stack persistente con entryProvider DSL",
-                "code": (
-                    'data object HomeKey : NavKey\n'
-                    'data class PerfilKey(val alias: String) : NavKey\n\n'
-                    '@Composable\n'
-                    'fun AppModular() {\n'
-                    '    val backStack = rememberNavBackStack(HomeKey)\n'
-                    '    NavDisplay(\n'
-                    '        backStack = backStack,\n'
-                    '        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },\n'
-                    '        entryProvider = entryProvider {\n'
-                    '            entry<HomeKey> {\n'
-                    '                Button(onClick = { backStack.add(PerfilKey("ana")) }) { Text("Ir al perfil") }\n'
-                    '            }\n'
-                    '            entry<PerfilKey> { key ->\n'
-                    '                Text("Perfil de @${key.alias}")\n'
-                    '            }\n'
-                    '        }\n'
-                    '    )\n'
-                    '}'
-                ),
-            },
-            {
-                "type": "tip",
-                "text": "En proyectos Android reales con Kotlin Serialization añade @Serializable sobre cada NavKey para que rememberNavBackStack persista la pila automáticamente en Bundle."
-            },
-        ],
-        "quiz": {
-            "question": "¿Qué ventaja aporta el DSL entryProvider { entry<MiRuta> { ... } } frente a un when manual?",
-            "options": [
-                "Desacopla el registro de pantallas por tipo concreto, facilitando arquitecturas multimódulo y evitando un when gigante",
-                "Elimina el back stack de la aplicación",
-                "Solo permite tener una pantalla en la app",
-            ],
-            "answer": 0,
-            "explanation": "Con entryProvider cada feature puede aportar sus propios entry<T> sin que el módulo principal conozca todas las pantallas de antemano.",
-        },
-        "task": "Crea una app con 3 claves NavKey (CatalogoKey, FichaKey(val sku: String), CarritoKey) usando rememberNavBackStack y entryProvider { entry<...> }.",
-        "requirements": [
-            "Define data object CatalogoKey : NavKey, data class FichaKey(val sku: String) : NavKey y data object CarritoKey : NavKey.",
-            "En TiendaNavApp() crea val backStack = rememberNavBackStack(CatalogoKey) y renderiza NavDisplay con entryProvider { ... }.",
-            "entry<CatalogoKey>: muestra Text(\"Tienda\") y Button(\"Ver SKU-1\") que añade FichaKey(\"SKU-1\").",
-            "entry<FichaKey>: muestra Text(\"Ficha ${it.sku}\") y Button(\"Ir al carrito\") que añade CarritoKey.",
-            "entry<CarritoKey>: muestra Text(\"Carrito listo\") y Button(\"Inicio\") que deja solo CatalogoKey en backStack (clear + add).",
-        ],
-        "starter_code": '''data object CatalogoKey : NavKey
-data class FichaKey(val sku: String) : NavKey
-data object CarritoKey : NavKey
-
-@Composable
-fun TiendaNavApp() {
-    // Usa rememberNavBackStack(CatalogoKey) + NavDisplay + entryProvider
-}
-
-fun main() {
-    println(renderCompose { TiendaNavApp() })
-}
-''',
-        "hints": [
-            "Usa entryProvider { entry<CatalogoKey> { ... }; entry<FichaKey> { key -> ... }; entry<CarritoKey> { ... } }.",
-            "En CarritoKey, para volver a la raíz limpia la pila y añade CatalogoKey: backStack.clear(); backStack.add(CatalogoKey).",
-        ],
-        "solution": '''data object CatalogoKey : NavKey
-data class FichaKey(val sku: String) : NavKey
-data object CarritoKey : NavKey
-
-@Composable
-fun TiendaNavApp() {
-    val backStack = rememberNavBackStack(CatalogoKey)
-    NavDisplay(
-        backStack = backStack,
-        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-        entryProvider = entryProvider {
-            entry<CatalogoKey> {
-                Column {
-                    Text("Tienda")
-                    Button(onClick = { backStack.add(FichaKey("SKU-1")) }) {
-                        Text("Ver SKU-1")
-                    }
-                }
-            }
-            entry<FichaKey> { key ->
-                Column {
-                    Text("Ficha ${key.sku}")
-                    Button(onClick = { backStack.add(CarritoKey) }) {
-                        Text("Ir al carrito")
-                    }
-                }
-            }
-            entry<CarritoKey> {
-                Column {
-                    Text("Carrito listo")
-                    Button(onClick = {
-                        backStack.clear()
-                        backStack.add(CatalogoKey)
-                    }) {
-                        Text("Inicio")
-                    }
-                }
-            }
-        }
-    )
-}
-
-fun main() {
-    println(renderCompose { TiendaNavApp() })
-}
-''',
-        "sandbox_files": {},
-        "api_endpoints": [],
-        "tests_code": r'''
-val s = composeTree { TiendaNavApp() }
-check("Empieza en CatalogoKey mostrando 'Tienda'", s.root.hasText("Tienda"), "Textos: ${s.root.allTexts()}")
-s.root.findAll("Button").first().click()
-s.recompose()
-check("Navega a FichaKey('SKU-1')", s.root.hasText("Ficha SKU-1"), "Textos: ${s.root.allTexts()}")
-s.root.findAll("Button").first().click()
-s.recompose()
-check("Navega a CarritoKey", s.root.hasText("Carrito listo"), "Textos: ${s.root.allTexts()}")
-s.root.findAll("Button").first().click()
-s.recompose()
-val nav = s.root.findAll("NavDisplay").first()
-check("Botón Inicio reinicia la pila a profundidad 1 en CatalogoKey",
-    s.root.hasText("Tienda") && nav.props["depth"] == 1,
-    "depth=${nav.props["depth"]}, textos=${s.root.allTexts()}")
+check("Volver desde PlaceDetail regresa a Inicio (depth=1)", s.root.hasText("Inicio") && s.root.findAll("NavDisplay").first().props["depth"] == 1, "Textos: ${s.root.allTexts()}")
 s.dispose()
 ''',
     },
@@ -1454,53 +1713,60 @@ s.dispose()
         "module": "Navigation 3, ViewModel y Side Effects",
         "level": "Avanzado",
         "duration": "9 min",
-        "title": "ViewModel, UiState (StateFlow) y argumentos de Navigation 3",
-        "summary": "Desacopla la lógica de negocio de la UI usando ViewModel, StateFlow inmutable y scoping por destino.",
+        "title": "ViewModel y UiState: estado de pantalla reactivo (Route + Screen)",
+        "summary": "Separa lógica y UI con ViewModel, MutableStateFlow/asStateFlow(), collectAsStateWithLifecycle() y el patrón Route + Screen.",
         "theory": [
             {
                 "type": "p",
-                "text": "Un `ViewModel` es la clase donde vive la lógica de una pantalla (cargar datos, validar, sumar/restar) separada del diseño visual. Además, sobrevive a giros de pantalla. Todo el estado visual se agrupa en una `data class` inmutable llamada `UiState`."
+                "text": "`rememberSaveable` sirve para estado local pequeño (un desplegable o un campo de texto), pero cuando una pantalla carga datos, tiene carga/vacío/error y aplica reglas de negocio usamos un `ViewModel`. Sobrevive a giros de pantalla (aunque no sustituye a una base de datos) y expone todo el estado visual en una `data class` inmutable llamada `UiState`."
             },
             {
                 "type": "table",
                 "headers": ["Pieza", "Qué hace"],
                 "rows": [
-                    ["MutableStateFlow(inicial)", "Contenedor observable cuyo valor puede cambiar (privado dentro del ViewModel)"],
-                    ["StateFlow / asStateFlow()", "Versión de solo lectura que expones a la UI para que solo observe"],
-                    ["_uiState.update { it.copy(...) }", "Actualiza el estado creando una nueva copia de forma segura"],
-                    ["vm.uiState.collectAsState()", "Conecta el StateFlow a Compose para redibujar la pantalla en cada cambio"],
+                    ["MutableStateFlow(inicial)", "Estado mutable privado (_uiState) que solo modifica el ViewModel"],
+                    ["val uiState = _uiState.asStateFlow()", "Versión de solo lectura que observa la UI"],
+                    ["_uiState.update { it.copy(...) }", "Crea una copia actualizada del UiState sin mutar el anterior"],
+                    ["collectAsStateWithLifecycle()", "Convierte StateFlow en estado de Compose respetando el ciclo de vida"],
+                    ["Route vs Screen", "Route conecta el ViewModel (viewModel::onAccion); Screen solo recibe uiState y callbacks"],
                 ],
             },
             {
                 "type": "code",
-                "label": "ViewModel con StateFlow + Pantalla Compose",
+                "label": "ViewModel + Route (conecta estado) + Screen (solo dibuja UI)",
                 "code": (
                     'import kotlinx.coroutines.flow.*\n\n'
-                    'data class PedidoUiState(\n'
-                    '    val pedidoId: Int,\n'
-                    '    val cargando: Boolean = false,\n'
-                    '    val estado: String = "Pendiente",\n'
+                    'data class SavedPlacesUiState(\n'
+                    '    val places: List<String> = emptyList(),\n'
+                    '    val isLoading: Boolean = false,\n'
+                    '    val errorMessage: String? = null,\n'
                     ')\n\n'
-                    'class PedidoViewModel(pedidoId: Int) : ViewModel() {\n'
-                    '    private val _uiState = MutableStateFlow(PedidoUiState(pedidoId = pedidoId))\n'
-                    '    val uiState: StateFlow<PedidoUiState> = _uiState.asStateFlow()\n\n'
-                    '    fun confirmar() {\n'
-                    '        _uiState.update { it.copy(estado = "Confirmado") }\n'
+                    'class SavedPlacesViewModel : ViewModel() {\n'
+                    '    private val _uiState = MutableStateFlow(SavedPlacesUiState())\n'
+                    '    val uiState: StateFlow<SavedPlacesUiState> = _uiState.asStateFlow()\n\n'
+                    '    fun onRetryClick() {\n'
+                    '        _uiState.update { it.copy(isLoading = false, errorMessage = null) }\n'
                     '    }\n'
                     '}\n\n'
                     '@Composable\n'
-                    'fun PedidoScreen(vm: PedidoViewModel) {\n'
-                    '    val state by vm.uiState.collectAsState()\n'
-                    '    Column {\n'
-                    '        Text("Pedido #${state.pedidoId}: ${state.estado}")\n'
-                    '        Button(onClick = { vm.confirmar() }) { Text("Confirmar") }\n'
+                    'fun SavedPlacesRoute(viewModel: SavedPlacesViewModel) {\n'
+                    '    val uiState by viewModel.uiState.collectAsStateWithLifecycle()\n'
+                    '    SavedPlacesScreen(uiState = uiState, onRetryClick = viewModel::onRetryClick)\n'
+                    '}\n\n'
+                    '@Composable\n'
+                    'fun SavedPlacesScreen(uiState: SavedPlacesUiState, onRetryClick: () -> Unit) {\n'
+                    '    when {\n'
+                    '        uiState.isLoading -> CircularProgressIndicator()\n'
+                    '        uiState.errorMessage != null -> Text(uiState.errorMessage)\n'
+                    '        uiState.places.isEmpty() -> Text("Sin lugares guardados")\n'
+                    '        else -> Text("${uiState.places.size} lugares")\n'
                     '    }\n'
                     '}'
                 ),
             },
             {
                 "type": "warn",
-                "text": "Nunca expongas `MutableStateFlow` como público: si la UI pudiera modificarlo directamente, perderías el control de qué método cambió el estado."
+                "text": "Nunca expongas `MutableStateFlow` como público: el estado baja desde el `ViewModel` (`UiState`) y los eventos suben mediante callbacks (`onFavoriteClick`, `onRetryClick`)."
             },
         ],
         "quiz": {
@@ -1625,43 +1891,46 @@ vm.clear()
         "module": "Navigation 3, ViewModel y Side Effects",
         "level": "Avanzado",
         "duration": "8 min",
-        "title": "Side Effects en Compose: LaunchedEffect y DisposableEffect",
-        "summary": "Ejecuta trabajo asíncrono o suscríbete a recursos externos respetando el ciclo de vida de la composición.",
+        "title": "Side Effects en Compose: LaunchedEffect, DisposableEffect y rememberCoroutineScope",
+        "summary": "Ejecuta trabajo asíncrono, suscríbete a recursos externos y lanza corrutinas desde clics respetando el ciclo de vida.",
         "theory": [
             {
                 "type": "p",
-                "text": "Una función @Composable puede ejecutarse muchas veces (en cualquier orden o cancelarse a medias). Por eso NUNCA debes lanzar una petición de red, un timer o registrar un listener directamente en el cuerpo del composable. Para efectos secundarios controlados por el ciclo de vida existen los Side Effects:"
+                "text": "Una composable describe qué se ve para un estado y puede recomponerse muchas veces. Por eso NUNCA ejecutes una carga de datos, una snackbar o un listener directamente en el cuerpo de la composable: usa las APIs de *side effects* según cuándo deba ocurrir el trabajo."
             },
             {
                 "type": "table",
-                "headers": ["API", "Cuándo se ejecuta", "Limpieza automática"],
+                "headers": ["Necesidad", "API", "Comportamiento clave"],
                 "rows": [
-                    ["LaunchedEffect(key) { ... }", "Al entrar en composición y cada vez que cambia key (permite llamadas suspend)", "Cancela la corrutina al cambiar key o al salir de composición"],
-                    ["DisposableEffect(key) { ... onDispose { ... } }", "Al entrar en composición y cada vez que cambia key (código síncrono)", "Ejecuta obligatoriamente onDispose { } antes de relanzar o al salir"],
+                    ["Trabajo al entrar o cambiar una clave", "LaunchedEffect(key) { ... }", "Lanza corrutina; se cancela al salir o al cambiar key (usa Unit si solo es al entrar)"],
+                    ["Registrar y liberar un recurso externo", "DisposableEffect(key) { ... onDispose { ... } }", "Ejecuta onDispose obligatoriamente al cambiar key o salir de composición"],
+                    ["Lanzar corrutina desde un clic", "val scope = rememberCoroutineScope()", "Dentro de onClick = { scope.launch { ... } } para acciones del usuario"],
                 ],
             },
             {
                 "type": "code",
-                "label": "LaunchedEffect para carga inicial y DisposableEffect para listeners",
+                "label": "LaunchedEffect (carga), DisposableEffect (recurso) y rememberCoroutineScope (clic)",
                 "code": (
                     '@Composable\n'
                     'fun PantallaSala(salaId: String, log: MutableList<String>) {\n'
-                    '    LaunchedEffect(salaId) {\n'
+                    '    val scope = rememberCoroutineScope()\n\n'
+                    '    LaunchedEffect(salaId) {          // se reinicia si cambia salaId\n'
                     '        log.add("cargar:$salaId")\n'
                     '    }\n'
-                    '    DisposableEffect(salaId) {\n'
+                    '    DisposableEffect(salaId) {        // limpia el recurso previo antes de reconectar\n'
                     '        log.add("conectar:$salaId")\n'
-                    '        onDispose {\n'
-                    '            log.add("desconectar:$salaId")\n'
-                    '        }\n'
+                    '        onDispose { log.add("desconectar:$salaId") }\n'
                     '    }\n'
-                    '    Text("Sala $salaId")\n'
+                    '    Column {\n'
+                    '        Text("Sala $salaId")\n'
+                    '        Button(onClick = { scope.launch { log.add("ping:$salaId") } }) { Text("Ping") }\n'
+                    '    }\n'
                     '}'
                 ),
             },
             {
                 "type": "warn",
-                "text": "Si pasas Unit como clave (LaunchedEffect(Unit)), el efecto se ejecuta una sola vez al entrar en composición y NO se vuelve a lanzar aunque cambien los parámetros del composable."
+                "text": "No uses `LaunchedEffect` para cálculos simples derivados del estado (como `places.filter { it.isFavorite }`) ni pases claves inestables como `Any()`. Usa `Unit` solo cuando el efecto deba ejecutarse una vez al entrar en pantalla."
             },
         ],
         "quiz": {

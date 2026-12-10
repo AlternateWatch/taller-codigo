@@ -1224,6 +1224,10 @@ FROM json_each('[{"titulo":"Clean Code","paginas":464}]');`,
       { label: "mkdirs", kind: "fn", member: true, insert: "mkdirs()", detail: "Crea directorios padres si no existen" },
       { label: "delete", kind: "fn", member: true, insert: "delete()", detail: "Elimina el archivo o carpeta" },
       { label: "forEachLine", kind: "fn", member: true, insert: "forEachLine { linea -> $0 }", detail: "Recorre líneas de un File cerrándolo al final" },
+      { label: "@Serializable", kind: "kw", insert: "@Serializable\n", detail: "Marca un destino NavKey como serializable para Navigation 3" },
+      { label: "collectAsStateWithLifecycle", kind: "fn", member: true, insert: "collectAsStateWithLifecycle()", detail: "Observa StateFlow en Compose respetando el ciclo de vida" },
+      { label: "rememberCoroutineScope", kind: "fn", insert: "rememberCoroutineScope()", detail: "Ámbito de corrutinas para acciones de clic en Compose" },
+      { label: "CircularProgressIndicator", kind: "fn", insert: "CircularProgressIndicator()", detail: "Indicador circular de carga Material 3" },
     ],
 
     vb: [

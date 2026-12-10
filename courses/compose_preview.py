@@ -291,6 +291,17 @@ def _render_node(node: dict, x: float, y: float, w: float, in_lazy_row: bool = F
             38.0,
         )
 
+    # CircularProgressIndicator
+    if tag == "CircularProgressIndicator":
+        cx = x + 18
+        cy = y + 18
+        return (
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="12" fill="none" stroke="#E2E8F0" stroke-width="3"/>'
+            f'<path d="M{cx:.1f},{cy - 12:.1f} A12,12 0 0,1 {cx + 12:.1f},{cy:.1f}" '
+            f'fill="none" stroke="#6750A4" stroke-width="3" stroke-linecap="round"/>',
+            36.0,
+        )
+
     # Icon
     if tag == "Icon":
         icon_name = str(props.get("icon", ""))

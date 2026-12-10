@@ -45,6 +45,10 @@ annotation class Composable
 @Retention(AnnotationRetention.RUNTIME)
 annotation class Preview(val showBackground: Boolean = false)
 
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class Serializable
+
 data class Dp(val value: Int) {
     override fun toString(): String = "${value}dp"
 }
@@ -418,6 +422,18 @@ fun <T> remember(key1: Any?, calculation: () -> T): T {
 fun <T> StateFlow<T>.collectAsState(): State<T> = State(this.value)
 
 @Composable
+fun <T> StateFlow<T>.collectAsStateWithLifecycle(): State<T> = State(this.value)
+
+@Composable
+fun rememberCoroutineScope(): CoroutineScope =
+    remember { CoroutineScope(SupervisorJob() + Dispatchers.Unconfined) }
+
+@Composable
+fun CircularProgressIndicator(modifier: Modifier = Modifier.Empty) {
+    _ComposeRuntime.emit("CircularProgressIndicator", emptyMap(), modifier)
+}
+
+@Composable
 fun LaunchedEffect(key1: Any?, block: suspend CoroutineScope.() -> Unit) {
     val s = _ComposeRuntime.currentSession
     if (s != null) {
@@ -778,7 +794,7 @@ fun entryProvider(builder: EntryProviderBuilder.() -> Unit): (Any) -> NavEntry<A
     EntryProviderBuilder().apply(builder).build()
 
 @Composable
-fun rememberNavBackStack(vararg elements: NavKey): MutableList<NavKey> =
+fun <T : NavKey> rememberNavBackStack(vararg elements: T): MutableList<T> =
     remember { elements.toMutableList() }
 
 @Composable
