@@ -32,6 +32,7 @@ from courses import (
     get_languages_catalog,
     serialize_language_meta,
 )
+from courses.adb_course import grade_nocode_exercise
 from courses.al_runner import execute_al_in_sandbox
 from courses.csharp_runner import execute_csharp_in_sandbox
 from courses.kotlin_runner import discover_toolchain as discover_kotlin_toolchain
@@ -793,6 +794,22 @@ def _run_sql(course, lesson, code: str, mode: str, is_sandbox: bool) -> dict:
     return execute_sql_in_sandbox(sq, code, "run" if is_sandbox else mode, "" if is_sandbox else lesson.get("tests_code", ""))
 
 
+def _run_nocode(course, lesson, code: str, mode: str, is_sandbox: bool) -> dict:
+    if is_sandbox or not lesson:
+        return {
+            "stdout": (course.get("demo_code") or "Curso teórico sin código.") + "\n",
+            "stderr": "",
+            "duration_ms": 1.0,
+            "variables": [],
+            "error": None,
+            "files": {},
+            "file_statuses": {},
+            "tests": [],
+            "all_passed": False,
+        }
+    return grade_nocode_exercise(lesson, code)
+
+
 # Registro de motores de ejecución por lenguaje
 RUNNERS = {
     "python": _run_python,
@@ -802,7 +819,7 @@ RUNNERS = {
     "vb": _run_vb,
     "al": _run_al,
     "sql": _run_sql,
-    "adb": _run_sql,
+    "adb": _run_nocode,
 }
 
 MIME_TYPES = {

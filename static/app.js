@@ -413,6 +413,8 @@ for paso, tema in enumerate(ruta, start=1):
     copyCodeBtn: document.getElementById("copyCodeBtn"),
     downloadCodeBtn: document.getElementById("downloadCodeBtn"),
     resetCodeBtn: document.getElementById("resetCodeBtn"),
+    lessonEditorShell: document.getElementById("lessonEditorShell"),
+    nocodeShell: document.getElementById("nocodeShell"),
     lineNumbers: document.getElementById("lineNumbers"),
     activeLineBar: document.getElementById("activeLineBar"),
     codeHighlight: document.getElementById("codeHighlight"),
@@ -1873,6 +1875,7 @@ for paso, tema in enumerate(ruta, start=1):
 
   function highlightCode(code, explicitSyntax) {
     const syntax = explicitSyntax || state.activeLangMeta?.syntax || state.activeLangId;
+    if (syntax === "nocode") return escapeHtml(code);
     if (syntax === "xaml") return highlightXaml(code);
     if (syntax === "csharp") return highlightCSharp(code);
     if (syntax === "kotlin") return highlightKotlin(code);
@@ -3703,10 +3706,16 @@ for paso, tema in enumerate(ruta, start=1):
 
     el.codeEditor.value =
       prog.savedCode[lesson.id] !== undefined ? prog.savedCode[lesson.id] : lesson.starter_code;
-    lessonEditorCtrl.setErrorLine(null);
-    lessonEditorCtrl.render();
-    el.codeEditor.scrollTop = 0;
-    lessonEditorCtrl.syncScroll();
+    const isNoCode = Boolean(lesson.nocode_exercise);
+    toggleNoCodeMode(isNoCode, lesson);
+    if (!isNoCode) {
+      lessonEditorCtrl.setErrorLine(null);
+      lessonEditorCtrl.render();
+      el.codeEditor.scrollTop = 0;
+      lessonEditorCtrl.syncScroll();
+    } else {
+      renderNoCodeExercise(lesson, el.codeEditor.value);
+    }
     updateModifiedDot();
 
     el.runStatus.textContent = "";
@@ -3714,11 +3723,13 @@ for paso, tema in enumerate(ruta, start=1):
     el.testsBadge.hidden = true;
     el.varsBadge.hidden = true;
     el.consoleOutput.className = "console-empty";
-    el.consoleOutput.textContent =
-      "Pulsa «Ejecutar» para probar tu código o «Corregir ejercicio» para validar tu solución con las pruebas automáticas.";
+    el.consoleOutput.textContent = isNoCode
+      ? "Completa tus selecciones en el panel visual superior y pulsa «Corregir ejercicio»."
+      : "Pulsa «Ejecutar» para probar tu código o «Corregir ejercicio» para validar tu solución con las pruebas automáticas.";
     el.testsOutput.className = "console-empty";
-    el.testsOutput.textContent =
-      "Todavía no has corregido esta lección. Cuando termines, pulsa «Corregir ejercicio» (o Ctrl+Shift+Enter).";
+    el.testsOutput.textContent = isNoCode
+      ? "Todavía no has corregido este ejercicio visual. Completa las selecciones y pulsa «Corregir ejercicio»."
+      : "Todavía no has corregido esta lección. Cuando termines, pulsa «Corregir ejercicio» (o Ctrl+Shift+Enter).";
     el.variablesOutput.className = "console-empty";
     el.variablesOutput.textContent =
       "Ejecuta tu script para inspeccionar en vivo las variables, tipos y funciones definidas.";
@@ -3733,9 +3744,167 @@ for paso, tema in enumerate(ruta, start=1):
       lesson.api_endpoints || []
     );
     renderHistoryTab(lesson);
-    switchLessonTab(showPreview && lesson.kind === "xaml" ? "preview" : "console");
+    switchLessonTab(isNoCode ? "tests" : (showPreview && lesson.kind === "xaml" ? "preview" : "console"));
     renderSidebar();
     el.lessonPane.scrollTop = 0;
+  }
+
+  function toggleNoCodeMode(isNoCode, lesson) {
+    if (el.lessonEditorShell) el.lessonEditorShell.hidden = isNoCode;
+    if (el.nocodeShell) el.nocodeShell.hidden = !isNoCode;
+    const codeOnlyIds = ["formatCodeBtn", "fontDecBtn", "fontIncBtn", "toggleFindBtn", "copyCodeBtn", "downloadCodeBtn"];
+    for (const id of codeOnlyIds) {
+      const btn = document.getElementById(id);
+      if (btn) btn.hidden = isNoCode;
+    }
+    if (el.runBtn) el.runBtn.hidden = isNoCode;
+    if (el.editorCursorPos) el.editorCursorPos.hidden = isNoCode;
+    if (isNoCode && lesson) {
+      el.editorFilename.textContent = lesson.nocode_exercise?.title || "Ejercicio visual";
+    }
+  }
+
+  function renderNoCodeExercise(lesson, rawJson) {
+    const host = el.nocodeShell;
+    const ex = lesson?.nocode_exercise;
+    if (!host || !ex) return;
+
+    let saved = {};
+    try {
+      const parsed = JSON.parse(rawJson || "{}");
+      if (parsed && typeof parsed === "object") saved = parsed;
+    } catch {
+      saved = {};
+    }
+
+    host.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "nocode-head";
+    head.innerHTML = `<h3>${escapeHtml(ex.title || "Ejercicio interactivo")}</h3>${ex.subtitle ? `<p>${escapeHtml(ex.subtitle)}</p>` : ""}`;
+    host.appendChild(head);
+
+    if (ex.source_table && Array.isArray(ex.source_table.headers)) {
+      const card = document.createElement("div");
+      card.className = "nocode-table-card";
+      if (ex.source_table.caption) {
+        const cap = document.createElement("div");
+        cap.className = "nocode-table-caption";
+        cap.textContent = ex.source_table.caption;
+        card.appendChild(cap);
+      }
+      const scroll = document.createElement("div");
+      scroll.className = "nocode-table-scroll";
+      const tbl = document.createElement("table");
+      tbl.className = "nocode-table";
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      for (const h of ex.source_table.headers) {
+        const th = document.createElement("th");
+        th.textContent = h;
+        htr.appendChild(th);
+      }
+      thead.appendChild(htr);
+      const tbody = document.createElement("tbody");
+      for (const row of ex.source_table.rows || []) {
+        const tr = document.createElement("tr");
+        for (const cell of row) {
+          const td = document.createElement("td");
+          td.textContent = cell;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.append(thead, tbody);
+      scroll.appendChild(tbl);
+      card.appendChild(scroll);
+      host.appendChild(card);
+    }
+
+    const list = document.createElement("div");
+    list.className = "nocode-items";
+    const fields = ex.fields || [];
+
+    const syncState = () => {
+      const serialized = JSON.stringify(saved);
+      el.codeEditor.value = serialized;
+      if (!examState.active) {
+        langProg().savedCode[lesson.id] = serialized;
+        saveStorage();
+      }
+      updateModifiedDot();
+    };
+
+    for (const item of ex.items || []) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "nocode-item";
+      rowEl.dataset.itemId = item.id;
+
+      const top = document.createElement("div");
+      top.className = "nocode-item-top";
+      const lbl = document.createElement("div");
+      lbl.className = "nocode-item-label";
+      lbl.textContent = item.label;
+      const statusSpan = document.createElement("span");
+      statusSpan.className = "nocode-item-status";
+      top.append(lbl, statusSpan);
+      rowEl.appendChild(top);
+
+      if (item.hint) {
+        const h = document.createElement("div");
+        h.className = "nocode-item-hint";
+        h.textContent = item.hint;
+        rowEl.appendChild(h);
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "nocode-controls";
+      for (const f of fields) {
+        const wrap = document.createElement("div");
+        wrap.className = "nocode-field";
+        const fl = document.createElement("label");
+        fl.textContent = f.label;
+        const sel = document.createElement("select");
+        sel.className = "nocode-select";
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "— Selecciona una opción —";
+        sel.appendChild(emptyOpt);
+        for (const optVal of f.options || []) {
+          const opt = document.createElement("option");
+          opt.value = optVal;
+          opt.textContent = optVal;
+          sel.appendChild(opt);
+        }
+        const currentVal = (saved[item.id] && saved[item.id][f.key]) || "";
+        sel.value = currentVal;
+        sel.addEventListener("change", () => {
+          if (!saved[item.id] || typeof saved[item.id] !== "object") saved[item.id] = {};
+          saved[item.id][f.key] = sel.value;
+          rowEl.classList.remove("is-correct", "is-wrong");
+          statusSpan.textContent = "";
+          syncState();
+        });
+        wrap.append(fl, sel);
+        controls.appendChild(wrap);
+      }
+      rowEl.appendChild(controls);
+      list.appendChild(rowEl);
+    }
+    host.appendChild(list);
+  }
+
+  function applyNoCodeFeedback(tests) {
+    const host = el.nocodeShell;
+    if (!host || !Array.isArray(tests)) return;
+    const rows = Array.from(host.querySelectorAll(".nocode-item"));
+    rows.forEach((rowEl, idx) => {
+      const t = tests[idx];
+      if (!t) return;
+      rowEl.classList.toggle("is-correct", Boolean(t.passed));
+      rowEl.classList.toggle("is-wrong", !t.passed);
+      const st = rowEl.querySelector(".nocode-item-status");
+      if (st) st.textContent = t.passed ? "✓ Correcto" : "✕ Revisar";
+    });
   }
 
   function renderQuiz(lesson) {
@@ -4558,6 +4727,9 @@ for paso, tema in enumerate(ruta, start=1):
       }
       tutorState.lastResults[lesson.id] = { error: result.error || null, tests: result.tests || [] };
       if (mode === "grade") {
+        if (lesson.nocode_exercise) {
+          applyNoCodeFeedback(result.tests || []);
+        }
         recordLessonAttempt(lesson, mode, code, result);
         tutorState.attempts[lesson.id] = (tutorState.attempts[lesson.id] || 0) + 1;
       }
@@ -6844,6 +7016,12 @@ for paso, tema in enumerate(ruta, start=1):
       el.codeEditor.value = lesson.starter_code;
       delete langProg().savedCode[lesson.id];
       saveStorage();
+      if (lesson.nocode_exercise) {
+        renderNoCodeExercise(lesson, lesson.starter_code);
+        updateModifiedDot();
+        showToast("Selecciones restauradas");
+        return;
+      }
       lessonEditorCtrl.setErrorLine(null);
       lessonEditorCtrl.render();
       updateModifiedDot();
@@ -7114,8 +7292,12 @@ for paso, tema in enumerate(ruta, start=1):
     if (lesson && el.codeEditor) {
       const key = `${item.lang_id}:${item.id}`;
       el.codeEditor.value = examState.drafts[key] !== undefined ? examState.drafts[key] : lesson.starter_code;
-      lessonEditorCtrl.setErrorLine(null);
-      lessonEditorCtrl.render();
+      if (lesson.nocode_exercise) {
+        renderNoCodeExercise(lesson, el.codeEditor.value);
+      } else {
+        lessonEditorCtrl.setErrorLine(null);
+        lessonEditorCtrl.render();
+      }
       el.codeEditor.scrollTop = 0;
       lessonEditorCtrl.syncScroll();
       updateModifiedDot();

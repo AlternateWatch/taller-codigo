@@ -1,228 +1,29 @@
-"""Curso interactivo de Ampliación de Bases de Datos (8 lecciones en 4 módulos).
+"""Curso interactivo SIN CÓDIGO de Ampliación de Bases de Datos (8 lecciones en 4 módulos).
 
-Teoría clara + ejercicios prácticos con SQLite 3 real:
-- Big Data: 4 Vs, Hadoop, HDFS, MapReduce, nodos maestro/worker, cluster y redundancia.
-- Analítico vs Transaccional: OLTP, OLAP, ETL, Data Warehouse / Data Lake / Data Mart y tipos de datos.
-- Normalización vs Desnormalización: modelo relacional (1FN–3FN), PK/FK, cardinalidad, estrella, copo de nieve, tabla ancha, hechos, dimensiones y granularidad.
-- Business Intelligence: medida vs indicador vs KPI, dashboard, N/D vs N/A, null vs blank vs zero, hipótesis y previsión (forecast).
+Pura teoría clara + ejercicios visuales interactivos sin código (clasificación de
+conceptos, normalización visual de tablas con PK/FK, diseño de Modelo en Estrella
+y evaluación de KPIs/calidad de datos):
+1. Big Data: 4 Vs, Hadoop, HDFS, MapReduce, nodos maestro/worker, cluster y redundancia.
+2. Analítico vs Transaccional: OLTP, OLAP, ETL, Data Warehouse / Data Lake / Data Mart y tipos de datos.
+3. Normalización vs Desnormalización: modelo relacional (PK/FK, cardinalidad) vs estrella, copo de nieve, tabla ancha, hechos, dimensiones y granularidad.
+4. Business Intelligence: medida vs indicador vs KPI, dashboard, N/D vs N/A, null vs blank vs zero, hipótesis y previsión (forecast).
 """
 
 from __future__ import annotations
 
-from courses.sql_runner import render_sqlite_sql_preview
+import json
 
-ADB_DEMO_CODE = r'''-- Modelo en estrella: Hechos (N) -> Dimensión Producto (1)
-SELECT p.categoria,
-       COUNT(h.venta_id) AS operaciones,
-       ROUND(SUM(h.importe), 2) AS total_ingresos
-FROM hechos_ventas h
-JOIN dim_productos p ON p.producto_id = h.producto_id
-GROUP BY p.categoria
-ORDER BY total_ingresos DESC;'''
+ADB_DEMO_CODE = """ESQUEMA VISUAL · MODELO EN ESTRELLA (SIN CÓDIGO)
+================================================
+           [ Dim_Clientes ]  (1)
+                  ▲
+                  │ FK: cliente_id (N:1)
+[ Dim_Tiempo ] ◄──┼── [ Hechos_Ventas ] ──► [ Dim_Productos ]
+     (1)          │    • venta_id (PK)            (1)
+                  │    • unidades (Medida)
+                  │    • importe  (Medida)
 
-PLAYGROUND_DB_SQL = """
-CREATE TABLE dim_clientes (
-    cliente_id INTEGER PRIMARY KEY,
-    nombre TEXT NOT NULL,
-    ciudad TEXT NOT NULL
-);
-INSERT INTO dim_clientes VALUES
-    (10, 'Ana López', 'Madrid'),
-    (20, 'Luis Pérez', 'Bilbao'),
-    (30, 'Clara Ruiz', 'Valencia');
-
-CREATE TABLE dim_productos (
-    producto_id INTEGER PRIMARY KEY,
-    nombre TEXT NOT NULL,
-    categoria TEXT NOT NULL
-);
-INSERT INTO dim_productos VALUES
-    (100, 'Teclado Pro', 'Periféricos'),
-    (101, 'Ratón Óptico', 'Periféricos'),
-    (102, 'Monitor 27', 'Monitores');
-
-CREATE TABLE hechos_ventas (
-    venta_id INTEGER PRIMARY KEY,
-    fecha TEXT NOT NULL,
-    cliente_id INTEGER NOT NULL REFERENCES dim_clientes(cliente_id),
-    producto_id INTEGER NOT NULL REFERENCES dim_productos(producto_id),
-    unidades INTEGER NOT NULL,
-    importe REAL NOT NULL
-);
-INSERT INTO hechos_ventas VALUES
-    (1, '2026-11-01', 10, 100, 2, 140.0),
-    (2, '2026-11-02', 10, 101, 1, 35.0),
-    (3, '2026-11-03', 20, 100, 1, 70.0),
-    (4, '2026-11-04', 20, 102, 1, 290.0),
-    (5, '2026-11-05', 30, 102, 2, 580.0);
-"""
-
-# --- Esquemas por lección ---
-
-CUATRO_VS_SQL = """
-CREATE TABLE fuentes_datos (
-    fuente TEXT PRIMARY KEY,
-    formato TEXT NOT NULL,
-    volumen_gb INTEGER NOT NULL,
-    eventos_seg INTEGER NOT NULL,
-    veracidad_pct REAL NOT NULL
-);
-INSERT INTO fuentes_datos VALUES
-    ('ERP_Ventas', 'estructurado', 450, 120, 99.2),
-    ('Sensores_IoT', 'semi-estructurado', 3200, 18500, 84.5),
-    ('Redes_Sociales', 'no-estructurado', 5100, 9400, 76.0),
-    ('Logs_Web', 'semi-estructurado', 1800, 6200, 95.8),
-    ('Pagos_TPV', 'estructurado', 920, 4100, 99.9);
-"""
-
-HADOOP_SQL = """
-CREATE TABLE nodos_cluster (
-    nodo_id TEXT PRIMARY KEY,
-    rol TEXT NOT NULL,
-    estado TEXT NOT NULL
-);
-INSERT INTO nodos_cluster VALUES
-    ('nn-01', 'maestro', 'activo'),
-    ('dn-01', 'worker', 'activo'),
-    ('dn-02', 'worker', 'activo'),
-    ('dn-03', 'worker', 'activo'),
-    ('dn-04', 'worker', 'caido');
-
-CREATE TABLE bloques_hdfs (
-    bloque_id TEXT NOT NULL,
-    nodo_id TEXT NOT NULL REFERENCES nodos_cluster(nodo_id),
-    tamano_mb INTEGER NOT NULL,
-    PRIMARY KEY (bloque_id, nodo_id)
-);
-INSERT INTO bloques_hdfs VALUES
-    ('blk_001', 'dn-01', 128),
-    ('blk_001', 'dn-02', 128),
-    ('blk_001', 'dn-03', 128),
-    ('blk_002', 'dn-01', 128),
-    ('blk_002', 'dn-02', 128),
-    ('blk_002', 'dn-04', 128),
-    ('blk_003', 'dn-02', 128),
-    ('blk_003', 'dn-04', 128),
-    ('blk_004', 'dn-01', 128),
-    ('blk_004', 'dn-02', 128),
-    ('blk_004', 'dn-03', 128);
-"""
-
-OLTP_OLAP_SQL = """
-CREATE TABLE cargas_sistema (
-    sistema TEXT PRIMARY KEY,
-    tipo_sistema TEXT NOT NULL,
-    tipo_dato TEXT NOT NULL,
-    ops_lectura_pct INTEGER NOT NULL,
-    volumen_tb REAL NOT NULL
-);
-INSERT INTO cargas_sistema VALUES
-    ('Tienda_Checkout', 'OLTP', 'estructurado', 35, 0.8),
-    ('App_Reservas', 'OLTP', 'estructurado', 40, 1.2),
-    ('DataWarehouse_BI', 'OLAP', 'estructurado', 96, 28.5),
-    ('Lake_EventosJSON', 'OLAP', 'semi-estructurado', 92, 64.0),
-    ('Lake_MediaPDF', 'OLAP', 'no-estructurado', 98, 120.0);
-"""
-
-ETL_SQL = """
-CREATE TABLE staging_ventas_raw (
-    id_transaccion INTEGER,
-    ciudad TEXT,
-    importe REAL,
-    estado TEXT
-);
-INSERT INTO staging_ventas_raw VALUES
-    (1001, '  madrid ', 120.0, 'OK'),
-    (1001, '  madrid ', 120.0, 'OK'),
-    (1002, 'Sevilla', 85.5, 'OK'),
-    (1003, 'madrid', -15.0, 'OK'),
-    (1004, 'VALENCIA ', 210.0, 'CANCELADO'),
-    (1005, ' valencia', 150.0, 'OK'),
-    (1006, 'sevilla ', 64.5, 'OK');
-
-CREATE TABLE dw_ventas (
-    id_transaccion INTEGER PRIMARY KEY,
-    ciudad TEXT NOT NULL,
-    importe REAL NOT NULL CHECK (importe > 0)
-);
-"""
-
-NORM_RELACIONAL_SQL = """
-CREATE TABLE matriculas_brutas (
-    matricula_id INTEGER PRIMARY KEY,
-    alumno_id INTEGER NOT NULL,
-    alumno_nombre TEXT NOT NULL,
-    alumno_email TEXT NOT NULL,
-    curso_id INTEGER NOT NULL,
-    curso_titulo TEXT NOT NULL
-);
-INSERT INTO matriculas_brutas VALUES
-    (1, 1, 'Sara Gómez', 'sara@mail.com', 10, 'SQL Avanzado'),
-    (2, 1, 'Sara Gómez', 'sara@mail.com', 20, 'Big Data'),
-    (3, 2, 'Iván Torres', 'ivan@mail.com', 10, 'SQL Avanzado'),
-    (4, 3, 'Nuria Díaz', 'nuria@mail.com', 20, 'Big Data'),
-    (5, 3, 'Nuria Díaz', 'nuria@mail.com', 30, 'Business Intelligence');
-"""
-
-ESTRELLA_SQL = """
-CREATE TABLE ventas_planas (
-    venta_id INTEGER PRIMARY KEY,
-    fecha TEXT NOT NULL,
-    cliente_id INTEGER NOT NULL,
-    cliente_nombre TEXT NOT NULL,
-    cliente_ciudad TEXT NOT NULL,
-    producto_id INTEGER NOT NULL,
-    producto_nombre TEXT NOT NULL,
-    categoria TEXT NOT NULL,
-    unidades INTEGER NOT NULL,
-    importe REAL NOT NULL
-);
-INSERT INTO ventas_planas VALUES
-    (1, '2026-11-01', 10, 'Ana López', 'Madrid', 100, 'Teclado Pro', 'Periféricos', 2, 140.0),
-    (2, '2026-11-02', 10, 'Ana López', 'Madrid', 101, 'Ratón Óptico', 'Periféricos', 1, 35.0),
-    (3, '2026-11-03', 20, 'Luis Pérez', 'Bilbao', 100, 'Teclado Pro', 'Periféricos', 1, 70.0),
-    (4, '2026-11-04', 20, 'Luis Pérez', 'Bilbao', 102, 'Monitor 27', 'Monitores', 1, 290.0),
-    (5, '2026-11-05', 10, 'Ana López', 'Madrid', 102, 'Monitor 27', 'Monitores', 2, 580.0);
-"""
-
-BI_KPI_SQL = """
-CREATE TABLE canales_mes (
-    canal TEXT PRIMARY KEY,
-    visitas INTEGER NOT NULL,
-    pedidos INTEGER NOT NULL,
-    ingresos REAL NOT NULL,
-    objetivo_ingresos REAL NOT NULL
-);
-INSERT INTO canales_mes VALUES
-    ('Web', 4000, 160, 12800.0, 12000.0),
-    ('App', 2500, 125, 9500.0, 10000.0),
-    ('Tienda', 800, 0, 0.0, 2000.0);
-"""
-
-BI_CALIDAD_FORECAST_SQL = """
-CREATE TABLE encuestas_raw (
-    id INTEGER PRIMARY KEY,
-    nota_texto TEXT
-);
-INSERT INTO encuestas_raw VALUES
-    (1, '5'),
-    (2, '4'),
-    (3, ''),
-    (4, '   '),
-    (5, NULL),
-    (6, '3'),
-    (7, '0');
-
-CREATE TABLE ventas_mensuales (
-    mes_num INTEGER PRIMARY KEY,
-    mes TEXT NOT NULL,
-    ventas REAL NOT NULL
-);
-INSERT INTO ventas_mensuales VALUES
-    (1, '2026-09', 10000.0),
-    (2, '2026-10', 11000.0),
-    (3, '2026-11', 12000.0);
-"""
+Granularidad: 1 fila = 1 línea de venta."""
 
 MODULES = [
     {
@@ -238,7 +39,7 @@ MODULES = [
     {
         "name": "Normalización vs Desnormalización",
         "accent": "indigo",
-        "description": "Modelo relacional (PK/FK, cardinalidad) frente a modelos desnormalizados (Estrella, Copo de nieve, Tabla ancha), Hechos, Dimensiones y Granularidad.",
+        "description": "Normalización visual de tablas (PK vs FK, cardinalidad) frente a modelos desnormalizados (Estrella, Copo de nieve, Tabla ancha), Hechos, Dimensiones y Granularidad.",
     },
     {
         "name": "Business Intelligence",
@@ -258,68 +59,77 @@ LESSONS = [
         "level": "Básico",
         "duration": "6 min",
         "title": "Big Data y las 4 Vs: Volumen, Velocidad, Variedad y Veracidad",
-        "summary": "Entiende cuándo un problema es realmente Big Data y qué significa cada una de las 4 Vs.",
-        "has_sqlite": True,
+        "summary": "Identifica cuándo un reto de datos es realmente Big Data y distingue sus 4 dimensiones clave sin escribir código.",
         "theory": [
             {
                 "type": "p",
-                "text": "Hablamos de **Big Data** cuando los datos superan la capacidad de una sola máquina tradicional para almacenarlos, procesarlos o analizarlos a tiempo. El marco clásico lo describe mediante las **4 Vs**:"
+                "text": "Hablamos de **Big Data** cuando el conjunto de datos supera la capacidad de un servidor tradicional para almacenarlo, procesarlo o analizarlo en tiempo útil. Se define clásicamente por las **4 Vs**:"
             },
             {
                 "type": "table",
-                "headers": ["V de Big Data", "Qué mide", "Ejemplo real"],
+                "headers": ["V de Big Data", "Qué representa", "Ejemplo real"],
                 "rows": [
-                    ["Volumen", "Cantidad masiva de datos (terabytes o petabytes)", "Histórico de transacciones o logs de millones de usuarios"],
-                    ["Velocidad", "Ritmo al que se generan y deben procesarse los datos (streaming / tiempo real)", "Sensores IoT, telemetría o detección de fraude en milisegundos"],
-                    ["Variedad", "Diversidad de fuentes y formatos distintos", "Tablas SQL, JSON, XML, imágenes, audios y texto libre"],
-                    ["Veracidad", "Calidad, fiabilidad y nivel de ruido o incertidumbre del dato", "Sensores defectuosos, registros duplicados o campos incompletos"],
+                    ["Volumen", "Cantidad masiva de información almacenada (terabytes, petabytes)", "Histórico de 10 años de transacciones bancarias o telemetría mundial"],
+                    ["Velocidad", "Ritmo al que llegan los datos y urgencia con la que deben procesarse", "Detección de fraude con tarjeta en milisegundos o sensores IoT en tiempo real"],
+                    ["Variedad", "Diversidad de formatos y orígenes distintos que conviven", "Tablas relacionales + JSON de apps + imágenes + audios + correos"],
+                    ["Veracidad", "Calidad, fiabilidad, exactitud y nivel de ruido o incertidumbre del dato", "Sensores descalibrados, registros duplicados o reseñas falsas"],
                 ],
             },
             {
                 "type": "warn",
-                "text": "Sin **Veracidad**, tener mucho Volumen y Velocidad solo sirve para tomar malas decisiones más rápido (*garbage in, garbage out*)."
+                "text": "Sin **Veracidad**, acumular mucho Volumen a gran Velocidad solo acelera malas decisiones (*garbage in, garbage out*)."
             },
         ],
         "quiz": {
             "question": "¿Cuál de las 4 Vs del Big Data se refiere a la calidad, fiabilidad y ausencia de ruido en los datos?",
-            "options": [
-                "Variedad",
-                "Veracidad",
-                "Velocidad",
-            ],
+            "options": ["Variedad", "Veracidad", "Velocidad"],
             "answer": 1,
             "explanation": "La Veracidad mide hasta qué punto podemos confiar en que los datos son exactos, completos y consistentes.",
         },
-        "task": "Analiza el catálogo `fuentes_datos` para localizar las fuentes críticas de Big Data que tienen **baja veracidad** (`veracidad_pct < 90`) y **alto volumen** (`volumen_gb >= 1000`).",
+        "task": "Clasifica cada escenario real en la V del Big Data que mejor lo describe (sin código).",
         "requirements": [
-            "Devuelve las columnas `fuente`, `formato`, `volumen_gb` y `veracidad_pct` desde `fuentes_datos`.",
-            "Filtra donde `veracidad_pct < 90` y `volumen_gb >= 1000`.",
-            "Ordena por `veracidad_pct ASC` (la menos fiable primero).",
+            "Asigna correctamente Volumen, Velocidad, Variedad o Veracidad a los 6 casos reales del panel derecho.",
+            "Pulsa «Corregir ejercicio» para comprobar tus respuestas.",
         ],
-        "starter_code": '''-- Localiza fuentes de alto volumen (>= 1000 GB) con baja veracidad (< 90%)
-SELECT fuente, formato, volumen_gb, veracidad_pct
-FROM fuentes_datos
--- Añade WHERE y ORDER BY
-;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "Clasifica cada caso en una de las 4 Vs",
+            "subtitle": "Elige la V dominante en cada situación empresarial.",
+            "fields": [
+                {"key": "v", "label": "V del Big Data", "options": ["Volumen", "Velocidad", "Variedad", "Veracidad"]},
+            ],
+            "items": [
+                {"id": "c1", "label": "Almacenar 8 petabytes de histórico de grabaciones de satélite", "hint": "Escala masiva de almacenamiento"},
+                {"id": "c2", "label": "Bloquear un pago fraudulento en menos de 150 milisegundos", "hint": "Procesamiento en tiempo real (streaming)"},
+                {"id": "c3", "label": "Combinar facturas SQL, logs JSON, fotos de incidencias y audios de soporte", "hint": "Múltiples formatos heterogéneos"},
+                {"id": "c4", "label": "Detectar sensores de temperatura averiados que envían valores imposibles (-999 °C)", "hint": "Fiabilidad y ruido del dato"},
+                {"id": "c5", "label": "Ingerir 40.000 clics por segundo durante el Black Friday", "hint": "Ritmo de entrada continuo"},
+                {"id": "c6", "label": "Limpiar registros de clientes duplicados con teléfonos incompletos antes de analizar", "hint": "Calidad y consistencia"},
+            ],
+            "answers": {
+                "c1": {"v": "Volumen"},
+                "c2": {"v": "Velocidad"},
+                "c3": {"v": "Variedad"},
+                "c4": {"v": "Veracidad"},
+                "c5": {"v": "Velocidad"},
+                "c6": {"v": "Veracidad"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Usa `WHERE veracidad_pct < 90 AND volumen_gb >= 1000`.",
-            "Ordena de menor a mayor veracidad con `ORDER BY veracidad_pct ASC`.",
+            "Piensa en: cuánto ocupa = Volumen; qué rápido llega/responde = Velocidad; cuántos formatos mezcla = Variedad; cuánto te puedes fiar = Veracidad.",
+            "Tanto los sensores averiados como los clientes duplicados son problemas de calidad (Veracidad).",
         ],
-        "solution": '''SELECT fuente, formato, volumen_gb, veracidad_pct
-FROM fuentes_datos
-WHERE veracidad_pct < 90 AND volumen_gb >= 1000
-ORDER BY veracidad_pct ASC;
-''',
+        "solution": (
+            "1. 8 petabytes de satélite -> Volumen\n"
+            "2. Bloquear fraude en <150 ms -> Velocidad\n"
+            "3. Facturas + JSON + fotos + audios -> Variedad\n"
+            "4. Sensores averiados (-999 °C) -> Veracidad\n"
+            "5. 40.000 clics/segundo -> Velocidad\n"
+            "6. Clientes duplicados/incompletos -> Veracidad"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"bigdata_vs.db": CUATRO_VS_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-check("Columnas correctas", [c.lower() for c in cols] == ["fuente", "formato", "volumen_gb", "veracidad_pct"], f"Columnas: {cols}")
-check("Detecta Redes_Sociales y Sensores_IoT ordenados por veracidad ASC",
-    rows == [("Redes_Sociales", "no-estructurado", 5100, 76.0), ("Sensores_IoT", "semi-estructurado", 3200, 84.5)],
-    f"Obtenido: {rows}")
-''',
     },
     {
         "id": "adb-02-hadoop-hdfs-mapreduce",
@@ -328,73 +138,97 @@ check("Detecta Redes_Sociales y Sensores_IoT ordenados por veracidad ASC",
         "level": "Intermedio",
         "duration": "8 min",
         "title": "Hadoop: HDFS, MapReduce, Cluster, Nodos Maestro/Worker y Redundancia",
-        "summary": "Domina cómo un cluster Hadoop reparte bloques en HDFS con redundancia y los procesa en paralelo con MapReduce.",
-        "has_sqlite": True,
+        "summary": "Comprende cómo trabaja un cluster Hadoop distribuyendo bloques con redundancia y procesándolos en paralelo.",
         "theory": [
             {
                 "type": "p",
-                "text": "**Apache Hadoop** permite almacenar y procesar petabytes repartiendo el trabajo entre muchas máquinas económicas coordinadas en un **Cluster** (en lugar de comprar un único superordenador carísimo)."
+                "text": "**Apache Hadoop** resuelve el almacenamiento y cálculo masivo uniendo muchos servidores económicos en un **Cluster** que funciona como una sola máquina gigante (escalado horizontal)."
             },
             {
                 "type": "table",
-                "headers": ["Concepto", "Papel en Hadoop", "Detalle clave"],
+                "headers": ["Concepto", "Papel en Hadoop", "Cómo funciona"],
                 "rows": [
-                    ["Cluster", "Conjunto de servidores que trabajan como un único sistema", "Escala horizontalmente añadiendo más nodos"],
-                    ["Nodo Maestro", "Coordinador (NameNode en HDFS / ResourceManager en YARN)", "Guarda metadatos (qué bloque está en qué nodo) y reparte tareas; no guarda el grueso de los datos"],
-                    ["Nodos Worker", "Trabajadores (DataNode / NodeManager)", "Almacenan físicamente los bloques y ejecutan el cómputo en paralelo"],
-                    ["HDFS", "Sistema de archivos distribuido (*Hadoop Distributed File System*)", "Divide archivos enormes en bloques (p. ej. 128 MB) repartidos por los workers"],
-                    ["Redundancia", "Replicación de bloques (factor 3 por defecto)", "Cada bloque se copia en 3 workers distintos: si un worker se cae, no se pierden datos"],
-                    ["MapReduce", "Modelo de procesamiento distribuido en 2 fases", "**Map** transforma cada bloque local en pares `(clave, valor)` → *Shuffle* agrupa por clave → **Reduce** agrega el resultado final"],
+                    ["Cluster", "Conjunto coordinado de nodos", "Suma disco y CPU de decenas o miles de máquinas conectadas en red"],
+                    ["Nodo Maestro", "Coordinador (NameNode / ResourceManager)", "Mantiene el mapa de metadatos (qué bloque está en qué nodo) y reparte el trabajo; no guarda los bloques masivos"],
+                    ["Nodos Worker", "Trabajadores (DataNode / NodeManager)", "Guardan físicamente los bloques de datos y ejecutan las tareas de cálculo"],
+                    ["HDFS", "Sistema de archivos distribuido", "Trocea archivos enormes en bloques (p. ej. 128 MB) repartidos entre los workers"],
+                    ["Redundancia", "Tolerancia a fallos por replicación", "Cada bloque se replica en varios workers distintos (normalmente factor 3): si cae un servidor, el cluster sigue sin perder datos"],
+                    ["MapReduce", "Procesamiento distribuido en dos fases", "**Map** convierte bloques locales en pares `(clave, valor)` → *Shuffle* agrupa por clave → **Reduce** agrega y resume cada clave"],
                 ],
             },
             {
                 "type": "tip",
-                "text": "Principio de **localidad de datos**: MapReduce envía el código a los nodos worker donde ya residen los bloques HDFS, evitando mover terabytes por la red."
+                "text": "**Localidad de datos**: en vez de mover terabytes por la red a un único servidor, MapReduce envía el cálculo a los nodos **Worker** donde ya viven los bloques HDFS."
             },
         ],
         "quiz": {
-            "question": "¿Cuál es la diferencia entre un nodo Maestro (NameNode) y los nodos Worker (DataNodes) en HDFS?",
+            "question": "¿Por qué HDFS guarda por defecto 3 copias de cada bloque en nodos worker distintos?",
             "options": [
-                "El Maestro guarda los metadatos y coordina dónde está cada bloque; los Workers almacenan los bloques reales y ejecutan las tareas",
-                "El Maestro guarda todos los archivos y los Workers solo hacen copias de seguridad",
-                "No existe diferencia, todos los nodos hacen exactamente lo mismo",
+                "Para garantizar redundancia y tolerancia a fallos si algún nodo worker se avería",
+                "Porque el nodo maestro solo puede leer archivos triplicados",
+                "Para comprimir los archivos y ahorrar disco",
             ],
             "answer": 0,
-            "explanation": "El NameNode mantiene el índice/metadatos del sistema de archivos, mientras que los DataNodes (workers) guardan los bloques replicados.",
+            "explanation": "La redundancia (replicación en distintos DataNodes) permite seguir operando sin pérdida de información cuando un servidor falla.",
         },
-        "task": "Audita la **redundancia** del cluster HDFS (`nodos_cluster` y `bloques_hdfs`): encuentra los bloques que tienen menos de 3 réplicas en nodos `worker` con estado `'activo'`.",
+        "task": "Relaciona cada función o situación dentro de un entorno Hadoop con el concepto correcto.",
         "requirements": [
-            "Cruza `bloques_hdfs` con `nodos_cluster` filtrando `rol = 'worker'` y `estado = 'activo'`.",
-            "Agrupa por `bloque_id` y cuenta las réplicas activas como `replicas_activas`.",
-            "Filtra con `HAVING` los bloques con `replicas_activas < 3` y ordena por `bloque_id ASC`.",
+            "Asigna el componente adecuado (Cluster, Nodo Maestro, Nodo Worker, HDFS, MapReduce o Redundancia) a cada descripción.",
         ],
-        "starter_code": '''-- Detecta bloques HDFS que han perdido redundancia (< 3 réplicas en workers activos)
-SELECT b.bloque_id,
-       COUNT(DISTINCT b.nodo_id) AS replicas_activas
-FROM bloques_hdfs b
--- Completa JOIN, WHERE, GROUP BY, HAVING y ORDER BY
-;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "Arquitectura de un Cluster Hadoop",
+            "subtitle": "Observa el estado del cluster y asigna cada función a su pieza exacta.",
+            "source_table": {
+                "caption": "Ejemplo visual de Cluster Hadoop (factor de replicación = 3)",
+                "headers": ["Nodo", "Rol", "Estado", "Bloques almacenados"],
+                "rows": [
+                    ["nn-01", "Maestro (NameNode)", "Activo", "Solo metadatos (mapa de bloques)"],
+                    ["dn-01", "Worker (DataNode)", "Activo", "blk_001, blk_002, blk_004"],
+                    ["dn-02", "Worker (DataNode)", "Activo", "blk_001, blk_002, blk_003"],
+                    ["dn-03", "Worker (DataNode)", "Activo", "blk_001, blk_003, blk_004"],
+                    ["dn-04", "Worker (DataNode)", "Caído", "blk_002 (se re-replica en otro worker)"],
+                ],
+            },
+            "fields": [
+                {
+                    "key": "comp",
+                    "label": "Componente / Concepto",
+                    "options": ["Cluster", "Nodo Maestro", "Nodo Worker", "HDFS", "MapReduce", "Redundancia"],
+                },
+            ],
+            "items": [
+                {"id": "h1", "label": "Guardar el índice que sabe en qué máquinas está cada bloque, sin almacenar los datos brutos", "hint": "Rol de coordinación"},
+                {"id": "h2", "label": "Trocear un archivo de 50 GB en bloques de 128 MB distribuidos por la red", "hint": "Capa de almacenamiento distribuido"},
+                {"id": "h3", "label": "Almacenar físicamente los bloques en disco y ejecutar tareas sobre ellos", "hint": "Máquinas trabajadoras"},
+                {"id": "h4", "label": "Mantener 3 réplicas de blk_001 en distintos servidores para sobrevivir a la caída de dn-04", "hint": "Tolerancia a fallos"},
+                {"id": "h5", "label": "Dividir un conteo masivo en fase Map (pares clave-valor) y fase Reduce (sumar por clave)", "hint": "Modelo de procesamiento"},
+                {"id": "h6", "label": "El conjunto completo de los 5 servidores (nn-01 + dn-01..dn-04) operando coordinadamente", "hint": "Agrupación de máquinas"},
+            ],
+            "answers": {
+                "h1": {"comp": "Nodo Maestro"},
+                "h2": {"comp": "HDFS"},
+                "h3": {"comp": "Nodo Worker"},
+                "h4": {"comp": "Redundancia"},
+                "h5": {"comp": "MapReduce"},
+                "h6": {"comp": "Cluster"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Haz `JOIN nodos_cluster n ON n.nodo_id = b.nodo_id WHERE n.rol = 'worker' AND n.estado = 'activo'`.",
-            "Agrupa con `GROUP BY b.bloque_id HAVING COUNT(DISTINCT b.nodo_id) < 3 ORDER BY b.bloque_id ASC`.",
+            "HDFS almacena (trocea en bloques); MapReduce procesa (Map + Reduce).",
+            "El Nodo Maestro coordina metadatos; los Nodos Worker guardan bloques y trabajan; la Redundancia replica copias.",
         ],
-        "solution": '''SELECT b.bloque_id,
-       COUNT(DISTINCT b.nodo_id) AS replicas_activas
-FROM bloques_hdfs b
-JOIN nodos_cluster n ON n.nodo_id = b.nodo_id
-WHERE n.rol = 'worker' AND n.estado = 'activo'
-GROUP BY b.bloque_id
-HAVING COUNT(DISTINCT b.nodo_id) < 3
-ORDER BY b.bloque_id ASC;
-''',
+        "solution": (
+            "1. Índice de metadatos -> Nodo Maestro\n"
+            "2. Trocear en bloques de 128 MB -> HDFS\n"
+            "3. Almacenar bloques y ejecutar tareas -> Nodo Worker\n"
+            "4. Mantener 3 réplicas ante caída -> Redundancia\n"
+            "5. Fase Map + fase Reduce -> MapReduce\n"
+            "6. Conjunto coordinado de servidores -> Cluster"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"cluster.db": HADOOP_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-check("Columnas esperadas: bloque_id y replicas_activas", [c.lower() for c in cols] == ["bloque_id", "replicas_activas"], f"Columnas: {cols}")
-check("Detecta blk_002 (2 réplicas) y blk_003 (1 réplica)", rows == [("blk_002", 2), ("blk_003", 1)], f"Obtenido: {rows}")
-''',
     },
     # =========================================================================
     # MÓDULO 2: ANALÍTICO VS TRANSACCIONAL
@@ -406,171 +240,183 @@ check("Detecta blk_002 (2 réplicas) y blk_003 (1 réplica)", rows == [("blk_002
         "level": "Básico",
         "duration": "7 min",
         "title": "OLTP vs OLAP y Datos Estructurados, Semi-estructurados y No estructurados",
-        "summary": "Distingue las cargas transaccionales de las analíticas y clasifica correctamente los tres grandes tipos de datos.",
-        "has_sqlite": True,
+        "summary": "Diferencia bases transaccionales y analíticas, y clasifica los tres grandes tipos de datos según su estructura.",
         "theory": [
             {
                 "type": "p",
-                "text": "Una base de datos pensada para cobrar pedidos en tiempo real no puede sostener a la vez informes pesados de 5 años sin bloquear a los clientes. Por eso se separan los entornos **OLTP** (transaccional) y **OLAP** (analítico):"
+                "text": "Una base diseñada para cobrar pedidos al instante no sirve igual para cruzar 5 años de ventas sin frenar la tienda. Por eso se separan **OLTP** (transaccional) y **OLAP** (analítico):"
             },
             {
                 "type": "table",
-                "headers": ["Dimensión", "OLTP (Transaccional)", "OLAP (Analítico)"],
+                "headers": ["Característica", "OLTP (Transaccional)", "OLAP (Analítico)"],
                 "rows": [
-                    ["Propósito", "Operativa diaria (vender, reservar, pagar)", "Análisis histórico, reporting y toma de decisiones"],
-                    ["Operaciones", "Miles de INSERT / UPDATE / DELETE rápidos", "Pocas SELECT masivas con SUM, AVG, GROUP BY"],
-                    ["Modelo", "Normalizado (integridad, sin duplicados)", "Desnormalizado (Estrella / Copo de nieve)"],
-                    ["Volumen por consulta", "Pocas filas por operación", "Millones de filas agregadas"],
+                    ["Objetivo", "Operativa diaria en tiempo real (comprar, reservar, transferir)", "Análisis histórico, tendencias y toma de decisiones"],
+                    ["Operaciones", "Muchas inserciones, actualizaciones y borrados cortos", "Consultas de lectura complejas con agregaciones masivas"],
+                    ["Modelo habitual", "Normalizado (máxima integridad, cero duplicados)", "Desnormalizado (Estrella / Copo de nieve, menos cruces)"],
+                    ["Horizonte", "Datos actuales / recientes", "Histórico de meses o años"],
                 ],
             },
             {
                 "type": "p",
-                "text": "Además, según su grado de organización interna, los datos se clasifican en tres categorías:"
+                "text": "Según su organización interna, cualquier fuente de datos entra en una de estas tres categorías:"
             },
             {
                 "type": "table",
                 "headers": ["Tipo de dato", "Estructura", "Ejemplos"],
                 "rows": [
-                    ["Estructurados", "Esquema fijo en filas y columnas tipadas", "Tablas SQL, ERP, hojas de cálculo limpias"],
-                    ["Semi-estructurados", "Sin tabla fija, pero con etiquetas, claves o jerarquía autodescriptiva", "JSON, XML, YAML, logs de servidor"],
-                    ["No estructurados", "Sin esquema interno predefinido", "Imágenes, vídeos, audios, PDFs, correos de texto libre"],
+                    ["Estructurado", "Esquema rígido de filas y columnas tipadas", "Tablas de BD relacional, ERP, hojas de cálculo limpias"],
+                    ["Semi-estructurado", "No es una tabla fija, pero usa etiquetas o claves jerárquicas", "JSON, XML, YAML, logs de servidor"],
+                    ["No estructurado", "Sin esquema interno predefinido", "Vídeos, imágenes, audios, PDFs escaneados, correos de texto libre"],
                 ],
             },
         ],
         "quiz": {
-            "question": "¿En qué categoría clasificarías un archivo JSON de eventos de una API web?",
+            "question": "¿Cuál es la principal característica de un sistema OLTP frente a uno OLAP?",
             "options": [
-                "Estructurado (tabla fija relacional)",
-                "Semi-estructurado (tiene claves y jerarquía, pero esquema flexible)",
-                "No estructurado (igual que un vídeo MP4)",
+                "OLTP está optimizado para muchas transacciones cortas del día a día (altas, cambios y pagos); OLAP para consultas analíticas sobre grandes históricos",
+                "OLTP solo guarda vídeos y OLAP solo guarda números",
+                "OLAP reemplaza siempre a OLTP en las cajas registradoras",
             ],
-            "answer": 1,
-            "explanation": "JSON y XML no siguen una tabla fija con columnas obligatorias, pero sí contienen etiquetas/claves que organizan los campos.",
+            "answer": 0,
+            "explanation": "OLTP sostiene la operación diaria concurrente y rápida; OLAP sostiene el análisis histórico agregado.",
         },
-        "task": "Resume el volumen total en terabytes (`total_tb`) por `tipo_sistema` (`OLTP` vs `OLAP`) y `tipo_dato` a partir de `cargas_sistema`.",
+        "task": "Clasifica cada escenario en **OLTP** o **OLAP**, y clasifica cada fuente de datos en **Estructurado**, **Semi-estructurado** o **No estructurado**.",
         "requirements": [
-            "Devuelve `tipo_sistema`, `tipo_dato` y `ROUND(SUM(volumen_tb), 2) AS total_tb`.",
-            "Agrupa por `tipo_sistema, tipo_dato`.",
-            "Ordena por `total_tb DESC`.",
+            "Completa correctamente los 6 casos del panel derecho sin escribir código.",
         ],
-        "starter_code": '''-- Compara el volumen almacenado por entorno (OLTP/OLAP) y tipo de dato
-SELECT tipo_sistema,
-       tipo_dato,
-       0 AS total_tb
-FROM cargas_sistema
--- Completa SUM, GROUP BY y ORDER BY
-;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "OLTP vs OLAP y Tipos de Datos",
+            "subtitle": "Elige la categoría exacta para cada caso.",
+            "fields": [
+                {
+                    "key": "cat",
+                    "label": "Clasificación",
+                    "options": ["OLTP", "OLAP", "Estructurado", "Semi-estructurado", "No estructurado"],
+                },
+            ],
+            "items": [
+                {"id": "o1", "label": "Sistema de reserva de billetes de tren que actualiza asientos libres al segundo", "hint": "Entorno transaccional o analítico"},
+                {"id": "o2", "label": "Informe trimestral que compara ventas de los últimos 4 años por país y categoría", "hint": "Entorno transaccional o analítico"},
+                {"id": "o3", "label": "Tabla de nóminas con columnas fijas (id_empleado, fecha, salario_bruto)", "hint": "Tipo de dato"},
+                {"id": "o4", "label": "Archivo JSON devuelto por una API con propiedades opcionales y anidadas", "hint": "Tipo de dato"},
+                {"id": "o5", "label": "Grabaciones de audio de llamadas de atención al cliente (MP3) y fotos de tickets", "hint": "Tipo de dato"},
+                {"id": "o6", "label": "Fichero XML de intercambio de facturas electrónicas con etiquetas <factura>", "hint": "Tipo de dato"},
+            ],
+            "answers": {
+                "o1": {"cat": "OLTP"},
+                "o2": {"cat": "OLAP"},
+                "o3": {"cat": "Estructurado"},
+                "o4": {"cat": "Semi-estructurado"},
+                "o5": {"cat": "No estructurado"},
+                "o6": {"cat": "Semi-estructurado"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Usa `ROUND(SUM(volumen_tb), 2) AS total_tb`.",
-            "Agrupa con `GROUP BY tipo_sistema, tipo_dato ORDER BY total_tb DESC`.",
+            "Operativa al segundo (reservas, pagos) = OLTP; análisis histórico agregado = OLAP.",
+            "JSON y XML tienen etiquetas/claves pero no filas/columnas rígidas -> Semi-estructurado.",
         ],
-        "solution": '''SELECT tipo_sistema,
-       tipo_dato,
-       ROUND(SUM(volumen_tb), 2) AS total_tb
-FROM cargas_sistema
-GROUP BY tipo_sistema, tipo_dato
-ORDER BY total_tb DESC;
-''',
+        "solution": (
+            "1. Reserva de billetes al segundo -> OLTP\n"
+            "2. Informe comparativo de 4 años -> OLAP\n"
+            "3. Tabla de nóminas con columnas fijas -> Estructurado\n"
+            "4. Archivo JSON de API -> Semi-estructurado\n"
+            "5. Audios MP3 y fotos -> No estructurado\n"
+            "6. Fichero XML con etiquetas -> Semi-estructurado"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"oltp_olap.db": OLTP_OLAP_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-check("Columnas esperadas", [c.lower() for c in cols] == ["tipo_sistema", "tipo_dato", "total_tb"], f"Columnas: {cols}")
-expected = [
-    ("OLAP", "no-estructurado", 120.0),
-    ("OLAP", "semi-estructurado", 64.0),
-    ("OLAP", "estructurado", 28.5),
-    ("OLTP", "estructurado", 2.0),
-]
-check("Agrupa OLAP/OLTP y tipos de datos correctamente", rows == expected, f"Obtenido: {rows}")
-''',
     },
     {
         "id": "adb-04-etl-dw-lake-mart",
         "index": 4,
         "module": "Analítico vs Transaccional",
         "level": "Intermedio",
-        "duration": "8 min",
+        "duration": "7 min",
         "title": "ETL, Data Warehouse, Data Lake y Data Mart",
-        "summary": "Aprende el flujo Extract-Transform-Load y cuándo usar Data Lake, Data Warehouse o Data Mart.",
-        "has_sqlite": True,
+        "summary": "Domina las 3 fases de un proceso ETL y distingue exactamente cuándo encaja un Data Lake, un Data Warehouse o un Data Mart.",
         "theory": [
             {
                 "type": "p",
-                "text": "Un proceso **ETL** (*Extract, Transform, Load*) es la tubería que lleva datos desde sistemas origen (OLTP, CSV, APIs) hasta el entorno analítico: **Extrae** los datos brutos, los **Transforma** (limpia espacios, unifica formatos, elimina duplicados y descarta inválidos) y los **Carga** en el almacén destino."
+                "text": "Para llevar datos desde múltiples orígenes hasta los informes analíticos se utiliza un flujo **ETL**:"
             },
             {
                 "type": "table",
-                "headers": ["Repositorio", "Qué almacena", "Esquema y público"],
+                "headers": ["Fase ETL", "Significado", "Qué ocurre aquí"],
                 "rows": [
-                    ["Data Lake", "Datos en bruto tal cual llegan (estructurados, semi y no estructurados)", "*Schema-on-read* — ideal para Big Data, IA y científicos de datos"],
-                    ["Data Warehouse", "Datos limpios, integrados, estructurados e históricos de toda la empresa", "*Schema-on-write* — fuente única de verdad para BI y OLAP"],
-                    ["Data Mart", "Subconjunto temático del Data Warehouse (ej. solo Ventas o solo Finanzas)", "Consultas rápidas y permisos acotados para un departamento"],
+                    ["E · Extract (Extraer)", "Leer datos de los orígenes", "Conectar con ERPs, bases OLTP, CSVs o APIs externas"],
+                    ["T · Transform (Transformar)", "Limpiar y unificar", "Quitar duplicados, corregir fechas/mayúsculas, filtrar errores y calcular métricas"],
+                    ["L · Load (Cargar)", "Escribir en el destino", "Volcar el resultado limpio en el Data Warehouse o Data Mart"],
                 ],
             },
             {
-                "type": "tip",
-                "text": "En arquitectura cloud moderna también se usa **ELT** (*Extract, Load, Transform*): primero se cargan los datos crudos en el lago/almacén y luego se transforman dentro con SQL."
+                "type": "table",
+                "headers": ["Repositorio", "Qué guarda", "Característica clave"],
+                "rows": [
+                    ["Data Lake", "Todos los datos en bruto tal cual llegan (estructurados, semi y no estructurados)", "*Schema-on-read*: barato y flexible; ideal para Big Data y ciencia de datos"],
+                    ["Data Warehouse", "Datos ya limpios, integrados, estructurados e históricos de toda la empresa", "*Schema-on-write*: fuente única de verdad para BI corporativo"],
+                    ["Data Mart", "Subconjunto temático del Data Warehouse orientado a un único departamento (ej. Ventas o RRHH)", "Más rápido, simple y con permisos acotados al área"],
+                ],
             },
         ],
         "quiz": {
-            "question": "¿Cuál es la diferencia clave entre un Data Lake y un Data Warehouse?",
+            "question": "¿Qué diferencia clave existe entre un Data Warehouse y un Data Mart?",
             "options": [
-                "El Data Lake guarda datos en bruto de cualquier formato (schema-on-read); el Data Warehouse guarda datos ya limpiados, integrados y estructurados (schema-on-write)",
-                "El Data Warehouse solo funciona con Hadoop y el Data Lake solo con SQLite",
-                "Son dos nombres distintos para exactamente lo mismo",
+                "El Data Warehouse integra datos corporativos de toda la empresa; el Data Mart es un subconjunto enfocado en un área o departamento concreto",
+                "El Data Mart guarda datos en bruto sin limpiar y el Data Warehouse guarda fotos",
+                "No existe ninguna diferencia",
             ],
             "answer": 0,
-            "explanation": "El Data Lake almacena materia prima sin transformar; el Data Warehouse almacena datos modelados y limpios listos para análisis corporativo.",
+            "explanation": "Un Data Mart recorta una vista temática del Data Warehouse (por ejemplo, solo Finanzas o solo Marketing) para facilitar el acceso departamental.",
         },
-        "task": "Ejecuta un flujo **ETL** real: transforma y carga en `dw_ventas` los registros únicos y válidos de `staging_ventas_raw`, y luego consulta el **Data Mart** de ventas por ciudad.",
+        "task": "Asigna cada actividad o arquitectura a su fase **ETL** (**Extract / Transform / Load**) o repositorio (**Data Lake / Data Warehouse / Data Mart**).",
         "requirements": [
-            "Inserta en `dw_ventas (id_transaccion, ciudad, importe)` los registros `DISTINCT` de `staging_ventas_raw` con `estado = 'OK'` y `importe > 0`.",
-            "Normaliza `ciudad` con `UPPER(TRIM(ciudad))`.",
-            "Como sentencia final, consulta `ciudad` y `ROUND(SUM(importe), 2) AS total_ventas` desde `dw_ventas`, agrupado por `ciudad` y ordenado por `total_ventas DESC, ciudad ASC`.",
+            "Clasifica correctamente las 6 situaciones del panel derecho.",
         ],
-        "starter_code": '''-- 1. TRANSFORM + LOAD: limpia staging_ventas_raw y carga en dw_ventas
-INSERT INTO dw_ventas (id_transaccion, ciudad, importe)
-SELECT -- DISTINCT, UPPER(TRIM(ciudad)), importe + WHERE estado='OK' AND importe > 0
-FROM staging_ventas_raw;
-
--- 2. DATA MART: resumen OLAP por ciudad
-SELECT ciudad,
-       ROUND(SUM(importe), 2) AS total_ventas
-FROM dw_ventas
-GROUP BY ciudad
-ORDER BY total_ventas DESC, ciudad ASC;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "Fases ETL y Repositorios Analíticos",
+            "subtitle": "Identifica la fase del pipeline o el tipo de almacén correcto.",
+            "fields": [
+                {
+                    "key": "etapa",
+                    "label": "Fase ETL / Repositorio",
+                    "options": ["Extract (ETL)", "Transform (ETL)", "Load (ETL)", "Data Lake", "Data Warehouse", "Data Mart"],
+                },
+            ],
+            "items": [
+                {"id": "e1", "label": "Descargar cada noche los ficheros de ventas del ERP y de la tienda online", "hint": "Primera fase del flujo"},
+                {"id": "e2", "label": "Eliminar filas duplicadas, convertir monedas a EUR y unificar 'madrid '/'MADRID'", "hint": "Limpieza y reglas de negocio"},
+                {"id": "e3", "label": "Insertar la tabla ya depurada en el almacén analítico corporativo", "hint": "Última fase del flujo"},
+                {"id": "e4", "label": "Guardar en bruto millones de imágenes, logs JSON y CSVs sin esquema previo para entrenar IA", "hint": "Repositorio schema-on-read"},
+                {"id": "e5", "label": "Almacén central, limpio e histórico que integra Ventas, Compras, Logística y Finanzas", "hint": "Repositorio corporativo schema-on-write"},
+                {"id": "e6", "label": "Subconjunto dedicado exclusivamente al equipo de Recursos Humanos con sus tablas de plantilla", "hint": "Repositorio departamental"},
+            ],
+            "answers": {
+                "e1": {"etapa": "Extract (ETL)"},
+                "e2": {"etapa": "Transform (ETL)"},
+                "e3": {"etapa": "Load (ETL)"},
+                "e4": {"etapa": "Data Lake"},
+                "e5": {"etapa": "Data Warehouse"},
+                "e6": {"etapa": "Data Mart"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Usa `SELECT DISTINCT id_transaccion, UPPER(TRIM(ciudad)), importe FROM staging_ventas_raw WHERE estado = 'OK' AND importe > 0;`.",
-            "Así se descartan el duplicado (1001), el importe negativo (1003) y el cancelado (1004).",
+            "Extract lee de orígenes, Transform limpia/unifica, Load escribe en destino.",
+            "Bruto y variado = Data Lake; limpio corporativo global = Data Warehouse; recorte de un departamento = Data Mart.",
         ],
-        "solution": '''INSERT INTO dw_ventas (id_transaccion, ciudad, importe)
-SELECT DISTINCT id_transaccion,
-       UPPER(TRIM(ciudad)),
-       importe
-FROM staging_ventas_raw
-WHERE estado = 'OK' AND importe > 0;
-
-SELECT ciudad,
-       ROUND(SUM(importe), 2) AS total_ventas
-FROM dw_ventas
-GROUP BY ciudad
-ORDER BY total_ventas DESC, ciudad ASC;
-''',
+        "solution": (
+            "1. Descargar ventas de ERP/web -> Extract (ETL)\n"
+            "2. Eliminar duplicados y unificar formatos -> Transform (ETL)\n"
+            "3. Volcar datos depurados en destino -> Load (ETL)\n"
+            "4. Guardar bruto sin esquema para IA -> Data Lake\n"
+            "5. Almacén central limpio de toda la empresa -> Data Warehouse\n"
+            "6. Subconjunto exclusivo de RRHH -> Data Mart"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"etl_staging.db": ETL_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-cnt = query("SELECT COUNT(*) FROM dw_ventas")[0][0]
-check("dw_ventas contiene las 4 transacciones limpias y sin duplicados", cnt == 4, f"Filas en dw_ventas: {cnt}")
-cities = [r[0] for r in query("SELECT DISTINCT ciudad FROM dw_ventas ORDER BY ciudad")]
-check("Ciudades normalizadas en mayúsculas sin espacios", cities == ["MADRID", "SEVILLA", "VALENCIA"], f"Ciudades: {cities}")
-check("El Data Mart devuelve SEVILLA (150), VALENCIA (150) y MADRID (120)",
-    rows == [("SEVILLA", 150.0), ("VALENCIA", 150.0), ("MADRID", 120.0)],
-    f"Obtenido: {rows}")
-''',
     },
     # =========================================================================
     # MÓDULO 3: NORMALIZACIÓN VS DESNORMALIZACIÓN
@@ -581,123 +427,102 @@ check("El Data Mart devuelve SEVILLA (150), VALENCIA (150) y MADRID (120)",
         "module": "Normalización vs Desnormalización",
         "level": "Intermedio",
         "duration": "9 min",
-        "title": "Modelo Relacional Normalizado, PK vs FK y Cardinalidad",
-        "summary": "Normaliza tablas con datos repetidos separando entidades con Primary Key, Foreign Key y resolviendo relaciones N:M.",
-        "has_sqlite": True,
+        "title": "Normalización de Tablas (Modelo Relacional), PK vs FK y Cardinalidad",
+        "summary": "Aprende a normalizar visualmente una tabla con datos repetidos separándola en entidades con PK y FK, sin escribir nada de código.",
         "theory": [
             {
                 "type": "p",
-                "text": "El **modelo relacional normalizado** (1FN, 2FN, 3FN) busca guardar cada dato en un único lugar para evitar **redundancia** y **anomalías** (por ejemplo, tener que cambiar el email de un alumno en 20 filas distintas si se repite en cada matrícula)."
+                "text": "**Normalizar** una base de datos consiste en dividir una tabla grande con información repetida en tablas más pequeñas bien relacionadas (1FN, 2FN, 3FN). Así evitas **redundancia** y **anomalías** (si un alumno cambia de email, solo lo actualizas en 1 sitio, no en 15 filas)."
             },
             {
                 "type": "table",
-                "headers": ["Concepto", "Qué es", "Ejemplo"],
+                "headers": ["Concepto", "Definición clara", "Ejemplo"],
                 "rows": [
-                    ["PK (Primary Key)", "Columna (o conjunto) que identifica de forma única cada fila; no admite duplicados ni NULL", "`alumno_id` en tabla `alumnos`"],
-                    ["FK (Foreign Key)", "Columna que apunta a la PK de otra tabla para asegurar integridad referencial", "`alumno_id` en tabla `matriculas` → `alumnos(alumno_id)`"],
-                    ["Cardinalidad 1:1", "1 registro de A corresponde como máximo a 1 de B", "Usuario ↔ Perfil fiscal"],
-                    ["Cardinalidad 1:N", "1 registro de A puede relacionarse con muchos de B", "Cliente → Pedidos"],
-                    ["Cardinalidad N:M", "Muchos de A con muchos de B; requiere una **tabla intermedia** con 2 FKs", "Alumnos ↔ Cursos mediante tabla `matriculas`"],
+                    ["PK (Primary Key)", "Identificador único e irrepetible de cada fila de una tabla (nunca NULL)", "`id_alumno` en la tabla `Alumnos`"],
+                    ["FK (Foreign Key)", "Columna que apunta a la PK de otra tabla para mantener integridad referencial", "`id_alumno` dentro de `Matrículas` apuntando a `Alumnos`"],
+                    ["Cardinalidad 1:1", "1 fila de A se relaciona con máximo 1 de B", "Empleado ↔ Tarjeta de acceso personal"],
+                    ["Cardinalidad 1:N", "1 fila de A se relaciona con muchas de B", "Cliente → Pedidos"],
+                    ["Cardinalidad N:M", "Muchos de A con muchos de B; se resuelve con una **tabla intermedia** con 2 FKs", "Alumnos ↔ Cursos mediante tabla `Matrículas`"],
                 ],
             },
             {
                 "type": "tip",
-                "text": "En bases de datos también se usa *cardinalidad* para describir cuántos valores distintos tiene una columna: *alta cardinalidad* (DNI, email) frente a *baja cardinalidad* (país, activo/inactivo)."
+                "text": "Fíjate en la tabla sin normalizar del panel derecho: *Sara Gómez* y *SQL Avanzado* aparecen repetidos varias veces. Al normalizar, cada entidad va a su tabla (`Alumnos` y `Cursos`) y la relación N:M vive en la tabla intermedia `Matrículas`."
             },
         ],
         "quiz": {
-            "question": "¿Cómo se implementa correctamente una relación con cardinalidad N:M (por ejemplo Alumnos ↔ Cursos) en un modelo relacional normalizado?",
+            "question": "¿Cómo se resuelve una relación con cardinalidad N:M (un alumno cursa muchos cursos y un curso tiene muchos alumnos) en un modelo relacional normalizado?",
             "options": [
-                "Guardando todos los cursos separados por comas en una sola columna de `alumnos`",
-                "Creando una tabla intermedia (p. ej. `matriculas`) con FK hacia `alumnos` y FK hacia `cursos`",
-                "Duplicando la fila completa del alumno por cada curso dentro de la tabla `alumnos`",
+                "Metiendo todos los cursos separados por comas en una sola celda de la tabla Alumnos",
+                "Creando una tabla intermedia (Matrículas) con una FK hacia Alumnos y otra FK hacia Cursos",
+                "Repitiendo el nombre y email del alumno en cada fila de la tabla Cursos",
             ],
             "answer": 1,
-            "explanation": "Una tabla puente descompone la relación N:M en dos relaciones 1:N limpias con claves foráneas y sin datos repetidos.",
+            "explanation": "La tabla intermedia descompone una relación N:M en dos relaciones 1:N limpias con PK/FK y sin duplicar datos.",
         },
-        "task": "**Normaliza** la tabla `matriculas_brutas` separándola en tres tablas relacionales (`alumnos`, `cursos` y `matriculas` con PK y FK) sin duplicar alumnos ni cursos, y cuenta cuántos cursos tiene cada alumno.",
+        "task": "**Normaliza visualmente** la tabla `Matrículas_Sin_Normalizar`: asigna cada columna a su tabla destino (`Alumnos`, `Cursos` o `Matrículas (Intermedia)`) y marca si es **PK**, **FK** o **Atributo**.",
         "requirements": [
-            "Crea `alumnos (alumno_id INTEGER PRIMARY KEY, alumno_nombre TEXT NOT NULL, alumno_email TEXT NOT NULL)` y cárgalo con `SELECT DISTINCT` desde `matriculas_brutas`.",
-            "Crea `cursos (curso_id INTEGER PRIMARY KEY, curso_titulo TEXT NOT NULL)` y cárgalo con `SELECT DISTINCT` desde `matriculas_brutas`.",
-            "Crea `matriculas (matricula_id INTEGER PRIMARY KEY, alumno_id INTEGER NOT NULL REFERENCES alumnos(alumno_id), curso_id INTEGER NOT NULL REFERENCES cursos(curso_id))` y cárgalo desde `matriculas_brutas`.",
-            "Como sentencia final, cruza `alumnos` y `matriculas` para devolver `alumno_nombre` y `COUNT(m.curso_id) AS total_cursos` ordenado por `total_cursos DESC, alumno_nombre ASC`.",
+            "Separa los datos propios del alumno en `Alumnos` y los del curso en `Cursos`.",
+            "Coloca las referencias (`id_alumno` e `id_curso` de enlace) y `fecha_alta` en `Matrículas (Intermedia)` indicando correctamente PK y FK.",
         ],
-        "starter_code": '''-- 1. Crea las tablas normalizadas alumnos, cursos y matriculas (con PK y FK)
-CREATE TABLE alumnos (
-    alumno_id INTEGER PRIMARY KEY,
-    alumno_nombre TEXT NOT NULL,
-    alumno_email TEXT NOT NULL
-);
-
-CREATE TABLE cursos (
-    curso_id INTEGER PRIMARY KEY,
-    curso_titulo TEXT NOT NULL
-);
-
-CREATE TABLE matriculas (
-    matricula_id INTEGER PRIMARY KEY,
-    alumno_id INTEGER NOT NULL REFERENCES alumnos(alumno_id),
-    curso_id INTEGER NOT NULL REFERENCES cursos(curso_id)
-);
-
--- 2. Carga cada tabla desde matriculas_brutas sin duplicar entidades
-
--- 3. Consulta el número de cursos por alumno usando JOIN
-''',
+        "nocode_exercise": {
+            "kind": "table_normalize",
+            "title": "Normaliza esta tabla sin código (3FN)",
+            "subtitle": "Observa los datos repetidos y decide a qué tabla normalizada va cada campo y qué rol de clave tiene.",
+            "source_table": {
+                "caption": "Tabla SIN normalizar: Matrículas_Sin_Normalizar (datos repetidos en naranja)",
+                "headers": ["id_matricula", "id_alumno", "nombre_alumno", "email_alumno", "id_curso", "titulo_curso", "fecha_alta"],
+                "rows": [
+                    ["1", "10", "Sara Gómez", "sara@mail.com", "100", "Big Data", "2026-10-01"],
+                    ["2", "10", "Sara Gómez", "sara@mail.com", "200", "Business Intelligence", "2026-10-03"],
+                    ["3", "20", "Iván Torres", "ivan@mail.com", "100", "Big Data", "2026-10-04"],
+                ],
+            },
+            "fields": [
+                {
+                    "key": "tabla",
+                    "label": "Tabla destino",
+                    "options": ["Alumnos", "Cursos", "Matrículas (Intermedia)"],
+                },
+                {
+                    "key": "rol",
+                    "label": "Tipo de columna",
+                    "options": ["PK (Clave Primaria)", "FK (Clave Foránea)", "Atributo"],
+                },
+            ],
+            "items": [
+                {"id": "n1", "label": "id_alumno (en tabla de identidad del alumno)", "hint": "Identifica de forma única a cada estudiante"},
+                {"id": "n2", "label": "nombre_alumno y email_alumno", "hint": "Datos personales que antes se repetían"},
+                {"id": "n3", "label": "id_curso (en tabla de catálogo de cursos)", "hint": "Identifica de forma única a cada curso"},
+                {"id": "n4", "label": "titulo_curso", "hint": "Descripción del curso"},
+                {"id": "n5", "label": "id_matricula", "hint": "Identificador único de cada inscripción"},
+                {"id": "n6", "label": "id_alumno_ref (enlace hacia Alumnos)", "hint": "Conecta la matrícula con el alumno"},
+                {"id": "n7", "label": "id_curso_ref (enlace hacia Cursos)", "hint": "Conecta la matrícula con el curso"},
+                {"id": "n8", "label": "fecha_alta", "hint": "Fecha en la que ese alumno se inscribió en ese curso"},
+            ],
+            "answers": {
+                "n1": {"tabla": "Alumnos", "rol": "PK (Clave Primaria)"},
+                "n2": {"tabla": "Alumnos", "rol": "Atributo"},
+                "n3": {"tabla": "Cursos", "rol": "PK (Clave Primaria)"},
+                "n4": {"tabla": "Cursos", "rol": "Atributo"},
+                "n5": {"tabla": "Matrículas (Intermedia)", "rol": "PK (Clave Primaria)"},
+                "n6": {"tabla": "Matrículas (Intermedia)", "rol": "FK (Clave Foránea)"},
+                "n7": {"tabla": "Matrículas (Intermedia)", "rol": "FK (Clave Foránea)"},
+                "n8": {"tabla": "Matrículas (Intermedia)", "rol": "Atributo"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Usa `INSERT INTO alumnos SELECT DISTINCT alumno_id, alumno_nombre, alumno_email FROM matriculas_brutas;` y lo mismo para `cursos`.",
-            "Carga `matriculas` con `SELECT matricula_id, alumno_id, curso_id FROM matriculas_brutas;` y haz `SELECT a.alumno_nombre, COUNT(m.curso_id) AS total_cursos FROM alumnos a JOIN matriculas m ON m.alumno_id = a.alumno_id GROUP BY a.alumno_id ORDER BY total_cursos DESC, a.alumno_nombre ASC;`.",
+            "Cada tabla tiene su propia PK: Alumnos -> id_alumno, Cursos -> id_curso, Matrículas -> id_matricula.",
+            "La tabla intermedia Matrículas guarda las dos FKs (hacia Alumnos y hacia Cursos) más los atributos propios de la inscripción (fecha_alta).",
         ],
-        "solution": '''CREATE TABLE alumnos (
-    alumno_id INTEGER PRIMARY KEY,
-    alumno_nombre TEXT NOT NULL,
-    alumno_email TEXT NOT NULL
-);
-
-CREATE TABLE cursos (
-    curso_id INTEGER PRIMARY KEY,
-    curso_titulo TEXT NOT NULL
-);
-
-CREATE TABLE matriculas (
-    matricula_id INTEGER PRIMARY KEY,
-    alumno_id INTEGER NOT NULL REFERENCES alumnos(alumno_id),
-    curso_id INTEGER NOT NULL REFERENCES cursos(curso_id)
-);
-
-INSERT INTO alumnos
-SELECT DISTINCT alumno_id, alumno_nombre, alumno_email
-FROM matriculas_brutas;
-
-INSERT INTO cursos
-SELECT DISTINCT curso_id, curso_titulo
-FROM matriculas_brutas;
-
-INSERT INTO matriculas
-SELECT matricula_id, alumno_id, curso_id
-FROM matriculas_brutas;
-
-SELECT a.alumno_nombre,
-       COUNT(m.curso_id) AS total_cursos
-FROM alumnos a
-JOIN matriculas m ON m.alumno_id = a.alumno_id
-GROUP BY a.alumno_id
-ORDER BY total_cursos DESC, a.alumno_nombre ASC;
-''',
+        "solution": (
+            "Tabla Alumnos: id_alumno (PK), nombre_alumno y email_alumno (Atributo)\n"
+            "Tabla Cursos: id_curso (PK), titulo_curso (Atributo)\n"
+            "Tabla Matrículas (Intermedia): id_matricula (PK), id_alumno_ref (FK), id_curso_ref (FK), fecha_alta (Atributo)"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"normalizar_rel.db": NORM_RELACIONAL_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-na = query("SELECT COUNT(*) FROM alumnos")[0][0]
-nc = query("SELECT COUNT(*) FROM cursos")[0][0]
-nm = query("SELECT COUNT(*) FROM matriculas")[0][0]
-fk_tables = {r[2] for r in query("PRAGMA foreign_key_list(matriculas)")}
-check("Entidades normalizadas sin duplicados (3 alumnos, 3 cursos, 5 matrículas)", na == 3 and nc == 3 and nm == 5, f"alumnos={na}, cursos={nc}, matriculas={nm}")
-check("matriculas define FK hacia alumnos y cursos", fk_tables == {"alumnos", "cursos"}, f"FKs: {fk_tables}")
-check("Resultado final: Nuria (2), Sara (2), Iván (1)",
-    rows == [("Nuria Díaz", 2), ("Sara Gómez", 2), ("Iván Torres", 1)],
-    f"Obtenido: {rows}")
-''',
     },
     {
         "id": "adb-06-estrella-copo-tabla-ancha",
@@ -705,133 +530,108 @@ check("Resultado final: Nuria (2), Sara (2), Iván (1)",
         "module": "Normalización vs Desnormalización",
         "level": "Intermedio",
         "duration": "10 min",
-        "title": "Modelos Desnormalizados: Estrella, Copo de Nieve, Tabla Ancha, Hechos y Granularidad",
-        "summary": "Diseña un modelo en estrella con tabla de Hechos y Dimensiones, entiende su relación N:1, la granularidad y las alternativas analíticas.",
-        "has_sqlite": True,
+        "title": "Desnormalización: Estrella, Copo de Nieve, Tabla Ancha, Hechos, Dimensiones y Granularidad",
+        "summary": "Transforma visualmente una tabla ancha en un Modelo en Estrella y domina los conceptos de Hechos, Dimensiones (N:1) y Granularidad.",
         "theory": [
             {
                 "type": "p",
-                "text": "En análisis (**OLAP / BI**), tener 15 tablas normalizadas obliga a hacer demasiados `JOIN` lentos. Por eso se aplica **desnormalización controlada** con tres arquitecturas principales:"
+                "text": "En análisis (**OLAP / BI**), tener demasiadas tablas normalizadas obliga a hacer muchos cruces lentos. Por eso se usa el **modelo desnormalizado**, con tres diseños clásicos:"
             },
             {
                 "type": "table",
-                "headers": ["Modelo desnormalizado", "Cómo se organiza", "Ventaja / Coste"],
+                "headers": ["Modelo desnormalizado", "Estructura", "Ventaja / Trade-off"],
                 "rows": [
-                    ["Modelo en Estrella (Star Schema)", "1 tabla central de **Hechos** conectada a **Dimensiones** planas (sin sub-tablas)", "Muy simple y rápido para BI; estándar de oro en Data Warehouses"],
-                    ["Modelo en Copo de Nieve (Snowflake)", "Igual que Estrella, pero las dimensiones se normalizan en sub-dimensiones (ej. `dim_producto → dim_categoria`)", "Menos espacio repetido, pero más `JOIN` en cada consulta"],
-                    ["Tabla «ancha» (One Big Table)", "Todo en una sola tabla plana con decenas de columnas", "Cero `JOIN` (muy veloz en motores columnares); alta redundancia"],
+                    ["Modelo en Estrella (Star)", "1 tabla central de **Hechos** rodeada de **Dimensiones** planas (sin sub-tablas)", "Simple y rapidísimo para BI; estándar de Data Warehouses"],
+                    ["Modelo en Copo de Nieve (Snowflake)", "Como Estrella, pero las dimensiones se normalizan en sub-dimensiones (ej. Producto → Categoría → Familia)", "Menos redundancia, pero más cruces al consultar"],
+                    ["Tabla «ancha» (One Big Table)", "Todo en una sola tabla plana con decenas de columnas", "Cero cruces (muy rápida en motores columnares), pero mucha redundancia"],
                 ],
             },
             {
                 "type": "table",
-                "headers": ["Pieza clave", "Definición"],
+                "headers": ["Concepto clave", "Explicación práctica"],
                 "rows": [
-                    ["Hechos (Fact Table)", "Guarda eventos cuantitativos/medibles (`unidades`, `importe`) y las claves foráneas (**FK**) hacia las dimensiones"],
-                    ["Dimensiones (Dim Tables)", "Guardan el contexto descriptivo (*quién, qué, dónde, cuándo*: cliente, producto, tienda, fecha)"],
-                    ["Relación Hechos ↔ Dimensiones", "Siempre **N:1** (muchos hechos apuntan a 1 fila de cada dimensión; visto desde la dimensión es **1:N**)"],
+                    ["Hechos (Fact Table)", "Registra eventos medibles (`unidades`, `importe`) + las claves foráneas (**FK**) hacia cada dimensión"],
+                    ["Dimensiones (Dim Tables)", "Guardan el contexto descriptivo (*quién, qué, dónde, cuándo*: Cliente, Producto, Tienda, Tiempo)"],
+                    ["Relación Hechos ↔ Dimensiones", "Siempre **N:1** (muchos hechos apuntan a 1 registro de cada dimensión; desde la dimensión es **1:N**)"],
                     ["Granularidad", "Nivel mínimo de detalle que representa UNA fila de la tabla de hechos (ej. «1 fila = 1 línea de ticket» es más granular que «1 fila = total mensual»)"],
                 ],
             },
             {
                 "type": "warn",
-                "text": "Nunca mezcles dos granularidades distintas (por ejemplo, ventas diarias y objetivos mensuales) en la misma tabla de hechos: cualquier `SUM()` multiplicaría cifras."
+                "text": "Nunca mezcles dos **granularidades** distintas en la misma tabla de hechos (por ejemplo, ventas diarias junto a totales mensuales), porque cualquier suma duplicaría los importes."
             },
         ],
         "quiz": {
-            "question": "En un modelo en estrella, ¿qué tipo de relación une la tabla de Hechos con cada tabla de Dimensión?",
+            "question": "En un Modelo en Estrella, ¿qué tipo de relación existe entre la tabla de Hechos y cada tabla de Dimensión?",
             "options": [
-                "N:1 (muchas filas de hechos apuntan mediante FK a una misma fila de dimensión)",
-                "1:1 (cada dimensión solo puede usarse en una fila de hechos)",
-                "N:M directa sin claves foráneas",
+                "N:1 (muchas filas de hechos apuntan mediante FK a 1 fila de la dimensión)",
+                "1:1 (cada producto solo puede venderse una vez)",
+                "N:M directa sin claves",
             ],
             "answer": 0,
-            "explanation": "Un producto (1 fila en `dim_productos`) puede venderse miles de veces (N filas en `hechos_ventas` con FK `producto_id`).",
+            "explanation": "Un mismo producto (1 fila en Dim_Producto) aparece en miles de ventas (N filas en Hechos_Ventas con FK).",
         },
-        "task": "Transforma la tabla plana `ventas_planas` en un **modelo en estrella** (`dim_clientes`, `dim_productos` y `hechos_ventas` con FK N:1 y granularidad de 1 venta por fila) y calcula los ingresos por categoría.",
+        "task": "Convierte visualmente la **Tabla Ancha** de ventas en un **Modelo en Estrella**: asigna cada columna a `Hechos_Ventas`, `Dim_Cliente`, `Dim_Producto` o `Dim_Tiempo`, y marca su papel (`Medida (Hecho)`, `FK (N:1)` o `Atributo de Dimensión`).",
         "requirements": [
-            "Crea `dim_clientes`, `dim_productos` y `hechos_ventas` (con `REFERENCES dim_clientes(cliente_id)` y `REFERENCES dim_productos(producto_id)`).",
-            "Puebla las dimensiones con `SELECT DISTINCT` (sin repetir clientes ni productos) y `hechos_ventas` con las 5 ventas.",
-            "Consulta `p.categoria` y `ROUND(SUM(h.importe), 2) AS total_ingresos` cruzando `hechos_ventas` con `dim_productos`, ordenado por `total_ingresos DESC`.",
+            "Separa las medidas numéricas y FKs en `Hechos_Ventas` y el contexto descriptivo en las tres dimensiones.",
         ],
-        "starter_code": '''CREATE TABLE dim_clientes (
-    cliente_id INTEGER PRIMARY KEY,
-    cliente_nombre TEXT NOT NULL,
-    cliente_ciudad TEXT NOT NULL
-);
-
-CREATE TABLE dim_productos (
-    producto_id INTEGER PRIMARY KEY,
-    producto_nombre TEXT NOT NULL,
-    categoria TEXT NOT NULL
-);
-
-CREATE TABLE hechos_ventas (
-    venta_id INTEGER PRIMARY KEY,
-    fecha TEXT NOT NULL,
-    cliente_id INTEGER NOT NULL REFERENCES dim_clientes(cliente_id),
-    producto_id INTEGER NOT NULL REFERENCES dim_productos(producto_id),
-    unidades INTEGER NOT NULL,
-    importe REAL NOT NULL
-);
-
--- Carga dimensiones (DISTINCT) y hechos desde ventas_planas, y lanza la consulta por categoría
-''',
+        "nocode_exercise": {
+            "kind": "table_normalize",
+            "title": "De Tabla Ancha a Modelo en Estrella (sin código)",
+            "subtitle": "Granularidad definida: 1 fila en Hechos_Ventas = 1 venta individual.",
+            "source_table": {
+                "caption": "Tabla Ancha original: Ventas_Tabla_Ancha",
+                "headers": ["fecha", "mes_anio", "cliente_id", "cliente_ciudad", "producto_id", "categoria", "unidades", "importe_eur"],
+                "rows": [
+                    ["2026-11-01", "Nov-2026", "10", "Madrid", "100", "Periféricos", "2", "140 €"],
+                    ["2026-11-02", "Nov-2026", "10", "Madrid", "102", "Monitores", "1", "290 €"],
+                    ["2026-11-04", "Nov-2026", "20", "Bilbao", "100", "Periféricos", "1", "70 €"],
+                ],
+            },
+            "fields": [
+                {
+                    "key": "tabla",
+                    "label": "Tabla en Estrella",
+                    "options": ["Hechos_Ventas", "Dim_Cliente", "Dim_Producto", "Dim_Tiempo"],
+                },
+                {
+                    "key": "rol",
+                    "label": "Papel en el modelo",
+                    "options": ["Medida (Hecho)", "FK (N:1)", "Atributo de Dimensión"],
+                },
+            ],
+            "items": [
+                {"id": "s1", "label": "unidades", "hint": "Cantidad vendida en la operación"},
+                {"id": "s2", "label": "importe_eur", "hint": "Valor monetario de la venta"},
+                {"id": "s3", "label": "cliente_id (en Hechos_Ventas)", "hint": "Conecta muchas ventas con 1 cliente"},
+                {"id": "s4", "label": "producto_id (en Hechos_Ventas)", "hint": "Conecta muchas ventas con 1 producto"},
+                {"id": "s5", "label": "cliente_ciudad", "hint": "Contexto geográfico del cliente"},
+                {"id": "s6", "label": "categoria", "hint": "Contexto descriptivo del producto"},
+                {"id": "s7", "label": "mes_anio", "hint": "Agrupación temporal (Nov-2026)"},
+            ],
+            "answers": {
+                "s1": {"tabla": "Hechos_Ventas", "rol": "Medida (Hecho)"},
+                "s2": {"tabla": "Hechos_Ventas", "rol": "Medida (Hecho)"},
+                "s3": {"tabla": "Hechos_Ventas", "rol": "FK (N:1)"},
+                "s4": {"tabla": "Hechos_Ventas", "rol": "FK (N:1)"},
+                "s5": {"tabla": "Dim_Cliente", "rol": "Atributo de Dimensión"},
+                "s6": {"tabla": "Dim_Producto", "rol": "Atributo de Dimensión"},
+                "s7": {"tabla": "Dim_Tiempo", "rol": "Atributo de Dimensión"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Inserta dimensiones con `INSERT INTO dim_clientes SELECT DISTINCT cliente_id, cliente_nombre, cliente_ciudad FROM ventas_planas;` y equivalente para `dim_productos`.",
-            "Inserta los hechos y termina con `SELECT p.categoria, ROUND(SUM(h.importe), 2) AS total_ingresos FROM hechos_ventas h JOIN dim_productos p ON p.producto_id = h.producto_id GROUP BY p.categoria ORDER BY total_ingresos DESC;`.",
+            "Hechos_Ventas solo guarda cifras sumables (unidades, importe_eur) y las FKs (cliente_id, producto_id) hacia las dimensiones.",
+            "Los textos descriptivos (cliente_ciudad, categoria, mes_anio) viven en su tabla de Dimensión correspondiente.",
         ],
-        "solution": '''CREATE TABLE dim_clientes (
-    cliente_id INTEGER PRIMARY KEY,
-    cliente_nombre TEXT NOT NULL,
-    cliente_ciudad TEXT NOT NULL
-);
-
-CREATE TABLE dim_productos (
-    producto_id INTEGER PRIMARY KEY,
-    producto_nombre TEXT NOT NULL,
-    categoria TEXT NOT NULL
-);
-
-CREATE TABLE hechos_ventas (
-    venta_id INTEGER PRIMARY KEY,
-    fecha TEXT NOT NULL,
-    cliente_id INTEGER NOT NULL REFERENCES dim_clientes(cliente_id),
-    producto_id INTEGER NOT NULL REFERENCES dim_productos(producto_id),
-    unidades INTEGER NOT NULL,
-    importe REAL NOT NULL
-);
-
-INSERT INTO dim_clientes
-SELECT DISTINCT cliente_id, cliente_nombre, cliente_ciudad
-FROM ventas_planas;
-
-INSERT INTO dim_productos
-SELECT DISTINCT producto_id, producto_nombre, categoria
-FROM ventas_planas;
-
-INSERT INTO hechos_ventas
-SELECT venta_id, fecha, cliente_id, producto_id, unidades, importe
-FROM ventas_planas;
-
-SELECT p.categoria,
-       ROUND(SUM(h.importe), 2) AS total_ingresos
-FROM hechos_ventas h
-JOIN dim_productos p ON p.producto_id = h.producto_id
-GROUP BY p.categoria
-ORDER BY total_ingresos DESC;
-''',
+        "solution": (
+            "Hechos_Ventas: unidades (Medida), importe_eur (Medida), cliente_id (FK N:1), producto_id (FK N:1)\n"
+            "Dim_Cliente: cliente_ciudad (Atributo de Dimensión)\n"
+            "Dim_Producto: categoria (Atributo de Dimensión)\n"
+            "Dim_Tiempo: mes_anio (Atributo de Dimensión)"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"estrella.db": ESTRELLA_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-dc = query("SELECT COUNT(*) FROM dim_clientes")[0][0]
-dp = query("SELECT COUNT(*) FROM dim_productos")[0][0]
-hv = query("SELECT COUNT(*) FROM hechos_ventas")[0][0]
-fk_tables = {r[2] for r in query("PRAGMA foreign_key_list(hechos_ventas)")}
-check("Dimensiones sin duplicados (2 clientes, 3 productos)", dc == 2 and dp == 3, f"dim_clientes={dc}, dim_productos={dp}")
-check("hechos_ventas tiene granularidad de 5 ventas y FKs N:1 hacia ambas dimensiones", hv == 5 and fk_tables == {"dim_clientes", "dim_productos"}, f"hechos={hv}, FKs={fk_tables}")
-check("Consulta en estrella calcula Monitores (870.0) y Periféricos (245.0)", rows == [("Monitores", 870.0), ("Periféricos", 245.0)], f"Obtenido: {rows}")
-''',
     },
     # =========================================================================
     # MÓDULO 4: BUSINESS INTELLIGENCE
@@ -841,228 +641,287 @@ check("Consulta en estrella calcula Monitores (870.0) y Periféricos (245.0)", r
         "index": 7,
         "module": "Business Intelligence",
         "level": "Intermedio",
-        "duration": "8 min",
-        "title": "Medida vs Indicador vs KPI y Cuadro de Mando (Dashboard)",
-        "summary": "Diferencia una cifra bruta de un indicador y de un KPI estratégico, y construye la consulta base de un cuadro de mando.",
-        "has_sqlite": True,
+        "duration": "7 min",
+        "title": "Business Intelligence: Medida vs Indicador vs KPI y Cuadro de Mando",
+        "summary": "Aprende a distinguir una cifra bruta de un indicador y de un KPI estratégico para diseñar cuadros de mando útiles.",
         "theory": [
             {
                 "type": "p",
-                "text": "En **Business Intelligence (BI)** es un error clásico llamar *KPI* a cualquier número. Existen tres niveles muy claros:"
+                "text": "En **Business Intelligence (BI)** es muy común confundir cualquier número con un KPI. Hay tres niveles distintos:"
             },
             {
                 "type": "table",
-                "headers": ["Nivel", "Definición", "Ejemplo"],
+                "headers": ["Nivel", "Qué es", "Ejemplo"],
                 "rows": [
-                    ["Medida", "Dato numérico bruto sin contexto ni meta", "Ingresos = 12.800 €, Pedidos = 160"],
-                    ["Indicador", "Cálculo o ratio que relaciona medidas para dar contexto", "Ticket medio = Ingresos / Pedidos = 80 €; Conversión = 4%"],
-                    ["KPI (*Key Performance Indicator*)", "Indicador crítico ligado a un **objetivo estratégico, meta y plazo**", "Superar 12.000 € mensuales en canal Web → **CUMPLIDO**"],
-                    ["Cuadro de mando (Dashboard)", "Panel visual que concentra los KPIs y tendencias clave para decidir de un vistazo", "Panel ejecutivo con ingresos, ticket medio, conversión y alertas por canal"],
+                    ["Medida", "Dato numérico bruto sin contexto ni meta", "Ingresos = 12.800 € · Visitas = 4.000 · Pedidos = 160"],
+                    ["Indicador", "Cálculo o ratio que relaciona medidas para dar contexto", "Ticket medio = 80 € · Tasa de conversión = 4%"],
+                    ["KPI (*Key Performance Indicator*)", "Indicador crítico atado a un **objetivo estratégico, meta numérica y plazo**", "Alcanzar ≥ 3,5% de conversión web en Q4 (actual: 4% → Cumplido)"],
+                    ["Cuadro de mando (Dashboard)", "Panel visual interactivo que agrupa los KPIs y gráficos clave para decidir de un vistazo", "Dashboard de Dirección con ventas vs objetivo, margen y alertas"],
                 ],
             },
             {
                 "type": "tip",
-                "text": "Todos los KPI son indicadores, pero **no todos los indicadores son KPI**. Un buen cuadro de mando muestra pocos KPIs accionables (5–8), no cien gráficas sin objetivo."
+                "text": "Todos los KPI son indicadores, pero **no todos los indicadores son KPI**. Un buen dashboard prioriza 5–8 KPIs accionables frente a decenas de cifras sin objetivo."
             },
         ],
         "quiz": {
-            "question": "¿Cuál de estos ejemplos es un KPI (y no una simple medida)?",
+            "question": "¿Cuál de estas afirmaciones corresponde a un KPI y no a una simple Medida?",
             "options": [
-                "«Hoy hemos tenido 400 visitas en la web»",
-                "«Alcanzar al menos 12.000 € de ingresos mensuales en el canal Web (actual: 12.800 €, 106,7%)»",
-                "«El archivo pesa 14 MB»",
+                "«En noviembre se registraron 160 pedidos»",
+                "«Mantener la tasa de devoluciones por debajo del 2% durante el cuarto trimestre (actual: 1,4%)»",
+                "«El catálogo tiene 240 referencias»",
             ],
             "answer": 1,
-            "explanation": "Un KPI vincula una métrica clave con un objetivo/meta concreta para evaluar si el negocio va bien o requiere acción.",
+            "explanation": "Un KPI combina un indicador relevante con una meta concreta (< 2%) y un horizonte temporal (Q4) ligado al negocio.",
         },
-        "task": "Construye la consulta de un **Cuadro de mando** sobre `canales_mes` calculando la medida (`ingresos`), el indicador `ticket_medio` (con `'N/D'` si `pedidos = 0`) y el estado del KPI (`'CUMPLIDO'` si `ingresos >= objetivo_ingresos`, si no `'BAJO OBJETIVO'`).",
+        "task": "Clasifica cada elemento de negocio en **Medida**, **Indicador**, **KPI** o **Cuadro de mando (Dashboard)**.",
         "requirements": [
-            "Devuelve exactamente las columnas: `canal`, `ingresos`, `ticket_medio`, `estado_kpi`.",
-            "`ticket_medio`: `'N/D'` si `pedidos = 0`; si no, `ROUND(ingresos * 1.0 / pedidos, 2)`.",
-            "`estado_kpi`: `'CUMPLIDO'` si `ingresos >= objetivo_ingresos`, en otro caso `'BAJO OBJETIVO'`.",
-            "Ordena por `ingresos DESC`.",
+            "Asigna correctamente la categoría de Business Intelligence a los 6 casos.",
         ],
-        "starter_code": '''-- Consulta de Cuadro de Mando: Medida, Indicador (con N/D) y KPI
-SELECT canal,
-       ingresos,
-       0 AS ticket_medio,
-       '' AS estado_kpi
-FROM canales_mes
-ORDER BY ingresos DESC;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "Medida vs Indicador vs KPI vs Dashboard",
+            "subtitle": "Analiza el grado de contexto y si existe un objetivo estratégico.",
+            "fields": [
+                {
+                    "key": "bi",
+                    "label": "Concepto BI",
+                    "options": ["Medida", "Indicador", "KPI", "Cuadro de mando (Dashboard)"],
+                },
+            ],
+            "items": [
+                {"id": "b1", "label": "Número total de llamadas recibidas hoy: 312", "hint": "Cifra bruta sin relación ni objetivo"},
+                {"id": "b2", "label": "Ticket medio por pedido = Ingresos totales / Número de pedidos (78 €)", "hint": "Ratio comparativo sin meta fija"},
+                {"id": "b3", "label": "Reducir el tiempo medio de respuesta en soporte a menos de 5 min antes de junio", "hint": "Indicador clave con meta y plazo"},
+                {"id": "b4", "label": "Pantalla ejecutiva que muestra en tiempo real los 6 KPIs clave con semáforos y evolución", "hint": "Herramienta visual de seguimiento"},
+                {"id": "b5", "label": "Unidades en stock en el almacén central: 1.450", "hint": "Conteo bruto"},
+                {"id": "b6", "label": "Aumentar la retención anual de suscriptores del 82% al 90% este año", "hint": "Objetivo estratégico medible"},
+            ],
+            "answers": {
+                "b1": {"bi": "Medida"},
+                "b2": {"bi": "Indicador"},
+                "b3": {"bi": "KPI"},
+                "b4": {"bi": "Cuadro de mando (Dashboard)"},
+                "b5": {"bi": "Medida"},
+                "b6": {"bi": "KPI"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Usa `CASE WHEN pedidos = 0 THEN 'N/D' ELSE ROUND(ingresos * 1.0 / pedidos, 2) END AS ticket_medio`.",
-            "Usa `CASE WHEN ingresos >= objetivo_ingresos THEN 'CUMPLIDO' ELSE 'BAJO OBJETIVO' END AS estado_kpi`.",
+            "Un conteo o suma aislada = Medida. Un ratio/porcentaje sin meta = Indicador. Un indicador atado a una meta y plazo = KPI.",
         ],
-        "solution": '''SELECT canal,
-       ingresos,
-       CASE
-           WHEN pedidos = 0 THEN 'N/D'
-           ELSE ROUND(ingresos * 1.0 / pedidos, 2)
-       END AS ticket_medio,
-       CASE
-           WHEN ingresos >= objetivo_ingresos THEN 'CUMPLIDO'
-           ELSE 'BAJO OBJETIVO'
-       END AS estado_kpi
-FROM canales_mes
-ORDER BY ingresos DESC;
-''',
+        "solution": (
+            "1. 312 llamadas -> Medida\n"
+            "2. Ticket medio (78 €) -> Indicador\n"
+            "3. Reducir respuesta a <5 min antes de junio -> KPI\n"
+            "4. Pantalla ejecutiva con semáforos -> Cuadro de mando (Dashboard)\n"
+            "5. 1.450 unidades en stock -> Medida\n"
+            "6. Subir retención del 82% al 90% este año -> KPI"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"bi_kpi.db": BI_KPI_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-check("Columnas correctas", [c.lower() for c in cols] == ["canal", "ingresos", "ticket_medio", "estado_kpi"], f"Columnas: {cols}")
-expected = [
-    ("Web", 12800.0, 80.0, "CUMPLIDO"),
-    ("App", 9500.0, 76.0, "BAJO OBJETIVO"),
-    ("Tienda", 0.0, "N/D", "BAJO OBJETIVO"),
-]
-check("Calcula medida, ticket_medio (N/D en Tienda) y estado_kpi", rows == expected, f"Obtenido: {rows}")
-''',
     },
     {
         "id": "adb-08-calidad-nd-null-hipotesis-forecast",
         "index": 8,
         "module": "Business Intelligence",
         "level": "Intermedio",
-        "duration": "9 min",
+        "duration": "8 min",
         "title": "N/D vs N/A, Null vs Blank vs Zero, Hipótesis y Previsión (Forecast)",
-        "summary": "Evita trampas clásicas de calidad del dato en BI y aplica hipótesis y previsiones (forecast) basadas en históricos.",
-        "has_sqlite": True,
+        "summary": "Domina la interpretación exacta de valores ausentes frente a ceros, y diferencia hipótesis de negocio de previsiones (forecast).",
         "theory": [
             {
                 "type": "p",
-                "text": "Muchos cuadros de mando fallan no por el diseño visual, sino por confundir valores ausentes con ceros o textos vacíos:"
+                "text": "Un dashboard puede dar conclusiones totalmente falsas si mezcla valores desconocidos, campos vacíos y ceros reales. Aprende a distinguirlos:"
             },
             {
                 "type": "table",
-                "headers": ["Concepto", "Significado exacto", "Cómo tratarlo en SQL / BI"],
+                "headers": ["Concepto", "Significado exacto", "Ejemplo e impacto"],
                 "rows": [
-                    ["N/D (No Disponible)", "El dato debería existir pero falta o no es calculable (ej. dividir por 0)", "Mostrar `'N/D'` para no engañar con un 0 falso"],
-                    ["N/A (No Aplica)", "El atributo no tiene sentido para esa fila (ej. fecha de baja de cliente activo)", "No es un error de captura ni un dato perdido"],
-                    ["NULL", "Ausencia desconocida de valor", "`AVG()` y `COUNT(col)` lo **ignoran** correctamente"],
-                    ["Blank (`''` / `'   '`)", "Cadena de texto vacía; NO es NULL", "Convertir a NULL con `NULLIF(TRIM(col), '')` antes de agregar"],
-                    ["Zero (`0`)", "Valor numérico real igual a cero (sí se midió y fue 0)", "`AVG()` **SÍ lo incluye** y baja la media"],
+                    ["N/D (No Disponible)", "El dato debería existir pero falta o no puede calcularse", "Ticket medio de una tienda con 0 pedidos (división entre 0 → N/D)"],
+                    ["N/A (No Aplica)", "El campo no tiene sentido para ese registro", "«Fecha de baja» de un cliente que sigue activo"],
+                    ["NULL", "Ausencia desconocida de valor en base de datos", "Un cliente no respondió la encuesta: un promedio debe **ignorarlo**"],
+                    ["Blank (vacío `''`)", "Cadena de texto sin caracteres (NO es NULL)", "Campo de texto dejado en blanco; debe tratarse como NULL antes de agregar"],
+                    ["Zero (`0`)", "Valor numérico real igual a cero (sí se midió)", "Un cliente valoró con 0 estrellas o vendimos 0 €: **SÍ entra en la media**"],
                 ],
             },
             {
-                "type": "p",
-                "text": "Una vez los datos son fiables, el análisis avanza en dos direcciones complementarias:"
-            },
-            {
                 "type": "table",
-                "headers": ["Práctica analítica", "En qué consiste", "Ejemplo"],
+                "headers": ["Práctica BI", "Qué es", "Ejemplo"],
                 "rows": [
-                    ["Hipótesis", "Suposición comprobable basada en negocio que se valida con datos o tests A/B", "«Reducir el formulario de 5 a 2 campos aumentará la conversión un 12%»"],
-                    ["Previsión / Forecast", "Estimación cuantitativa del futuro (ventas, stock, demanda) usando series históricas, tendencias o medias móviles", "Proyectar las ventas de diciembre usando la media móvil de los últimos 3 meses + crecimiento"],
+                    ["Hipótesis", "Suposición comprobable basada en negocio que se valida con datos o pruebas A/B", "«Si añadimos envío gratis desde 30 €, el ticket medio subirá un 15%»"],
+                    ["Previsión / Forecast", "Estimación cuantitativa del futuro (ventas, demanda, ingresos) usando históricos y tendencias", "Estimar que en diciembre facturaremos 13.200 € según la tendencia de sep–nov"],
                 ],
             },
             {
                 "type": "warn",
-                "text": "En `encuestas_raw` hay 4 respuestas reales (`5`, `4`, `3`, `0` → media = **3.0**) y 3 sin responder (`''`, `'   '`, `NULL`). Si convirtieras los blancos a `0`, la media caería falsamente a `1.71`."
+                "text": "Error clásico de examen y de empresa: sustituir un **NULL** por **Zero (`0`)** hunde artificialmente las medias y falsea los KPIs."
             },
         ],
         "quiz": {
-            "question": "Si en una columna de texto `nota_texto` tienes respuestas `'5'`, `'0'`, `''` (blank) y `NULL`, ¿cómo calculas la media real sin distorsionarla?",
+            "question": "Si un cliente sigue activo y el informe tiene una columna «Fecha de baja», ¿qué etiqueta corresponde mostrar?",
             "options": [
-                "Convirtiendo `NULL` y `''` en `0`",
-                "Convirtiendo los blancos a `NULL` con `NULLIF(TRIM(nota_texto), '')` antes de convertir a número y aplicar `AVG()`",
-                "Ignorando también el valor `'0'`",
+                "0 (Zero)",
+                "N/A (No Aplica, porque el campo no tiene sentido para un cliente activo)",
+                "N/D (No Disponible, porque se perdió el dato)",
             ],
             "answer": 1,
-            "explanation": "`NULLIF(TRIM(col), '')` convierte cadenas vacías/espacios en `NULL` (ignorados por `AVG`), manteniendo el `'0'` real en el cálculo.",
+            "explanation": "N/A indica que el atributo no aplica a esa entidad; N/D indica que sí aplicaría pero el dato no está disponible o no puede calcularse.",
         },
-        "task": "Calcula en una sola fila: (1) `respuestas_validas` y `media_encuesta` limpiando `NULL` y blancos (`''`/`'   '`) pero conservando el `'0'` real en `encuestas_raw`, y (2) `forecast_media_movil` como la media de los últimos 3 meses de `ventas_mensuales`.",
+        "task": "Observa la tabla de encuestas/clientes y clasifica cada situación en **NULL**, **Blank**, **Zero**, **N/D**, **N/A**, **Hipótesis** o **Previsión / Forecast**.",
         "requirements": [
-            "Devuelve exactamente una fila con columnas: `respuestas_validas`, `media_encuesta`, `forecast_media_movil`.",
-            "Limpia `encuestas_raw.nota_texto` con `NULLIF(TRIM(nota_texto), '')`: `COUNT(...)` debe dar `4` y `ROUND(AVG(CAST(... AS REAL)), 2)` debe dar `3.0`.",
-            "`forecast_media_movil`: `ROUND((SELECT AVG(ventas) FROM ventas_mensuales), 2)` (media móvil de los 3 meses = `11000.0`).",
+            "Identifica correctamente los 7 casos del panel derecho.",
         ],
-        "starter_code": '''-- Limpia NULL vs Blank vs Zero en encuestas_raw y calcula el Forecast de ventas_mensuales
-SELECT COUNT(NULLIF(TRIM(nota_texto), '')) AS respuestas_validas,
-       0 AS media_encuesta,
-       0 AS forecast_media_movil
-FROM encuestas_raw;
-''',
+        "nocode_exercise": {
+            "kind": "classify",
+            "title": "Calidad del Dato, Hipótesis y Forecast",
+            "subtitle": "Relaciona cada escenario con su concepto exacto de Business Intelligence.",
+            "source_table": {
+                "caption": "Ejemplo visual de valores especiales en una tabla de clientes y encuestas",
+                "headers": ["Cliente", "Estado", "Fecha baja", "Nota encuesta (0-5)", "Ticket medio"],
+                "rows": [
+                    ["Ana", "Activo", "N/A", "5", "80 €"],
+                    ["Luis", "Activo", "N/A", "0 (muy insatisfecho)", "65 €"],
+                    ["Clara", "Activo", "N/A", "NULL (no respondió)", "N/D (0 pedidos)"],
+                    ["David", "Baja", "2026-10-12", "'' (blank sin rellenar)", "42 €"],
+                ],
+            },
+            "fields": [
+                {
+                    "key": "q",
+                    "label": "Concepto",
+                    "options": ["NULL", "Blank", "Zero", "N/D", "N/A", "Hipótesis", "Previsión / Forecast"],
+                },
+            ],
+            "items": [
+                {"id": "q1", "label": "Columna «Fecha de baja» para un cliente que sigue activo", "hint": "El campo no tiene sentido aquí"},
+                {"id": "q2", "label": "Ticket medio de Clara cuando tiene 0 pedidos (no se puede dividir entre 0)", "hint": "Dato no calculable"},
+                {"id": "q3", "label": "Ausencia de dato en BD porque Clara no contestó la encuesta (debe ignorarse en la media)", "hint": "Valor desconocido en BD"},
+                {"id": "q4", "label": "Cadena de texto vacía '' guardada en un formulario que el usuario dejó sin escribir", "hint": "Texto vacío distinto de NULL"},
+                {"id": "q5", "label": "Puntuación numérica 0 dada por Luis porque quedó muy insatisfecho (sí cuenta en la media)", "hint": "Medición real igual a cero"},
+                {"id": "q6", "label": "«Si reducimos el checkout de 4 pasos a 2, la conversión aumentará al menos un 10%»", "hint": "Suposición a validar con datos"},
+                {"id": "q7", "label": "«Según la tendencia de los últimos 3 meses (10k, 11k, 12k), proyectamos 13k € en diciembre»", "hint": "Estimación futura"},
+            ],
+            "answers": {
+                "q1": {"q": "N/A"},
+                "q2": {"q": "N/D"},
+                "q3": {"q": "NULL"},
+                "q4": {"q": "Blank"},
+                "q5": {"q": "Zero"},
+                "q6": {"q": "Hipótesis"},
+                "q7": {"q": "Previsión / Forecast"},
+            },
+        },
+        "starter_code": "{}",
         "hints": [
-            "Para `media_encuesta` usa `ROUND(AVG(CAST(NULLIF(TRIM(nota_texto), '') AS REAL)), 2)`.",
-            "Para `forecast_media_movil` usa una subconsulta escalar: `ROUND((SELECT AVG(ventas) FROM ventas_mensuales), 2)`.",
+            "N/A = no aplica; N/D = no disponible / no calculable; NULL = ausente en BD; Blank = texto vacío ''; Zero = valor numérico 0 real.",
+            "Una suposición que vamos a comprobar con un experimento es Hipótesis; una proyección numérica futura es Previsión / Forecast.",
         ],
-        "solution": '''SELECT COUNT(NULLIF(TRIM(nota_texto), '')) AS respuestas_validas,
-       ROUND(AVG(CAST(NULLIF(TRIM(nota_texto), '') AS REAL)), 2) AS media_encuesta,
-       ROUND((SELECT AVG(ventas) FROM ventas_mensuales), 2) AS forecast_media_movil
-FROM encuestas_raw;
-''',
+        "solution": (
+            "1. Fecha baja en cliente activo -> N/A\n"
+            "2. Ticket medio con 0 pedidos -> N/D\n"
+            "3. No contestó encuesta (ignorado en media) -> NULL\n"
+            "4. Cadena vacía '' -> Blank\n"
+            "5. Puntuación 0 real -> Zero\n"
+            "6. Suposición sobre checkout -> Hipótesis\n"
+            "7. Proyección de 13k € en diciembre -> Previsión / Forecast"
+        ),
         "sandbox_files": {},
-        "sandbox_sqlite": {"bi_calidad.db": BI_CALIDAD_FORECAST_SQL},
         "api_endpoints": [],
-        "tests_code": r'''
-check("Columnas esperadas", [c.lower() for c in cols] == ["respuestas_validas", "media_encuesta", "forecast_media_movil"], f"Columnas: {cols}")
-check("4 respuestas válidas, media exacta 3.0 (con 0 incluido y blanks/NULL excluidos) y forecast 11000.0",
-    rows == [(4, 3.0, 11000.0)],
-    f"Obtenido: {rows}")
-''',
-    },
-]
-
-PLAYGROUND_SQLITE = {"estrella_lab.db": PLAYGROUND_DB_SQL}
-
-PLAYGROUND_TEMPLATES = [
-    {
-        "label": "Modelo en estrella",
-        "code": ADB_DEMO_CODE,
-    },
-    {
-        "label": "Ventas por cliente (JOIN)",
-        "code": (
-            "SELECT c.nombre, c.ciudad, ROUND(SUM(h.importe), 2) AS gasto\n"
-            "FROM hechos_ventas h\n"
-            "JOIN dim_clientes c ON c.cliente_id = h.cliente_id\n"
-            "GROUP BY c.cliente_id\n"
-            "ORDER BY gasto DESC;"
-        ),
-    },
-    {
-        "label": "Limpiar Blank vs NULL",
-        "code": (
-            "WITH muestras(v) AS (VALUES ('5'), (''), ('  '), (NULL), ('0'))\n"
-            "SELECT COUNT(NULLIF(TRIM(v), '')) AS validos,\n"
-            "       AVG(CAST(NULLIF(TRIM(v), '') AS REAL)) AS media\n"
-            "FROM muestras;"
-        ),
     },
 ]
 
 CHEATSHEET = [
     {
-        "category": "Big Data y Hadoop",
+        "category": "Big Data",
         "items": [
-            {"label": "Las 4 Vs", "code": "-- Volumen, Velocidad, Variedad, Veracidad"},
-            {"label": "HDFS + MapReduce", "code": "-- HDFS: bloques replicados (redundancia x3 en Workers)\n-- MapReduce: Map (clave,valor) -> Shuffle -> Reduce (agregación)"},
+            {"label": "Las 4 Vs", "code": "Volumen · Velocidad · Variedad · Veracidad"},
+            {"label": "Hadoop (HDFS + MapReduce)", "code": "Cluster = Nodo Maestro (metadatos/coordinación) + Nodos Worker (bloques/cálculo)\nHDFS = bloques distribuidos con Redundancia (réplicas x3)\nMapReduce = Map (clave,valor) -> Shuffle -> Reduce"},
         ],
     },
     {
-        "category": "OLTP vs OLAP y ETL",
+        "category": "Analítico vs Transaccional",
         "items": [
-            {"label": "ETL limpio con SQL", "code": "INSERT INTO dw_ventas\nSELECT DISTINCT id_transaccion, UPPER(TRIM(ciudad)), importe\nFROM staging_ventas_raw WHERE estado = 'OK' AND importe > 0;"},
-            {"label": "Data Lake / Warehouse / Mart", "code": "-- Lake: bruto (schema-on-read)\n-- Warehouse: limpio corporativo (schema-on-write)\n-- Mart: subconjunto departamental"},
+            {"label": "OLTP vs OLAP", "code": "OLTP = operativa diaria rápida (normalizado)\nOLAP = análisis histórico masivo (desnormalizado)"},
+            {"label": "ETL y Repositorios", "code": "ETL = Extract -> Transform -> Load\nData Lake (bruto) · Data Warehouse (limpio corporativo) · Data Mart (departamental)"},
         ],
     },
     {
-        "category": "Normalización y Estrella",
+        "category": "Normalización vs Desnormalización",
         "items": [
-            {"label": "Dimensión sin duplicados", "code": "INSERT INTO dim_clientes\nSELECT DISTINCT cliente_id, cliente_nombre, cliente_ciudad FROM ventas_planas;"},
-            {"label": "Hechos (N) -> Dimensión (1)", "code": "SELECT p.categoria, SUM(h.importe)\nFROM hechos_ventas h\nJOIN dim_productos p ON p.producto_id = h.producto_id\nGROUP BY p.categoria;"},
+            {"label": "Relacional vs Analítico", "code": "Normalizado (PK/FK, 1FN–3FN, sin duplicados)\nDesnormalizado: Estrella · Copo de Nieve · Tabla Ancha"},
+            {"label": "Hechos, Dimensiones y Granularidad", "code": "Hechos (medidas + FKs) --[N:1]--> Dimensiones (contexto)\nGranularidad = nivel de detalle de 1 fila de Hechos"},
         ],
     },
     {
         "category": "Business Intelligence",
         "items": [
-            {"label": "Blank vs NULL vs Zero", "code": "AVG(CAST(NULLIF(TRIM(nota_texto), '') AS REAL))"},
-            {"label": "Indicador seguro (N/D)", "code": "CASE WHEN pedidos = 0 THEN 'N/D' ELSE ROUND(ingresos * 1.0 / pedidos, 2) END"},
+            {"label": "Medida · Indicador · KPI", "code": "Medida (cifra bruta) < Indicador (ratio) < KPI (atado a meta y plazo)"},
+            {"label": "Valores especiales", "code": "N/D (no disponible) · N/A (no aplica) · NULL (ausente) · Blank ('') · Zero (0 real)"},
         ],
     },
 ]
+
+
+def grade_nocode_exercise(lesson: dict, raw_submission: str) -> dict:
+    """Corrige de forma determinista un ejercicio interactivo sin código."""
+    ex = lesson.get("nocode_exercise") or {}
+    answers = ex.get("answers") or {}
+    items = ex.get("items") or []
+    fields = ex.get("fields") or []
+
+    try:
+        submitted = json.loads(raw_submission or "{}")
+        if not isinstance(submitted, dict):
+            submitted = {}
+    except Exception:
+        submitted = {}
+
+    tests = []
+    ok_count = 0
+    for item in items:
+        iid = item["id"]
+        expected_map = answers.get(iid) or {}
+        got_map = submitted.get(iid) if isinstance(submitted.get(iid), dict) else {}
+        missing = []
+        wrong = []
+        for f in fields:
+            fk = f["key"]
+            exp_val = expected_map.get(fk)
+            got_val = (got_map.get(fk) or "").strip()
+            if not got_val:
+                missing.append(f["label"])
+            elif got_val != exp_val:
+                wrong.append(f"{f['label']}: elegido «{got_val}»")
+        passed = not missing and not wrong
+        if passed:
+            ok_count += 1
+            detail = ""
+        elif missing:
+            detail = f"Falta seleccionar: {', '.join(missing)}."
+        else:
+            detail = "Revisa tu selección (" + "; ".join(wrong) + ")."
+        tests.append({"name": item["label"], "passed": passed, "detail": detail})
+
+    total = len(items)
+    all_passed = total > 0 and ok_count == total
+    summary = (
+        f"¡Perfecto! {ok_count}/{total} aciertos."
+        if all_passed
+        else f"Resultado: {ok_count}/{total} correctos. Revisa los elementos marcados en rojo."
+    )
+    return {
+        "stdout": summary + "\n",
+        "stderr": "",
+        "duration_ms": 1.0,
+        "variables": [],
+        "error": None,
+        "files": {},
+        "file_statuses": {},
+        "tests": tests,
+        "all_passed": all_passed,
+    }
+
 
 _PUBLIC_CACHE: dict | None = None
 
@@ -1074,24 +933,16 @@ def get_public_curriculum():
 
     public_lessons = []
     for l in LESSONS:
-        item = {k: v for k, v in l.items() if k not in ("tests_code", "sandbox_sqlite")}
-        sf = dict(item.get("sandbox_files", {}))
-        for db_name, sql_script in (l.get("sandbox_sqlite") or {}).items():
-            sf[db_name] = render_sqlite_sql_preview(sql_script)
-        item["sandbox_files"] = sf
+        item = {k: v for k, v in l.items() if k != "tests_code"}
+        if "nocode_exercise" in item and isinstance(item["nocode_exercise"], dict):
+            ex_pub = {k: v for k, v in item["nocode_exercise"].items() if k != "answers"}
+            item["nocode_exercise"] = ex_pub
         public_lessons.append(item)
-
-    pg_files = {}
-    for db_name, sql_script in PLAYGROUND_SQLITE.items():
-        pg_files[db_name] = render_sqlite_sql_preview(sql_script)
 
     _PUBLIC_CACHE = {
         "modules": MODULES,
         "lessons": public_lessons,
-        "playground": {
-            "files": pg_files,
-            "templates": PLAYGROUND_TEMPLATES,
-        },
+        "playground": {"files": {}, "templates": []},
         "cheatsheet": CHEATSHEET,
     }
     return _PUBLIC_CACHE
@@ -1108,23 +959,23 @@ COURSE = {
     "id": "adb",
     "name": "Ampliación de BD",
     "short": "bd",
-    "syntax": "sql",
-    "extension": ".sql",
-    "default_filename": "ejercicio.sql",
-    "playground_filename": "laboratorio_bd.sql",
+    "syntax": "nocode",
+    "extension": ".txt",
+    "default_filename": "Ejercicio interactivo",
+    "playground_filename": "esquema.txt",
     "status": "available",
-    "runtime": "Teoría + SQLite 3",
+    "runtime": "Teoría + Ejercicios visuales (sin código)",
     "level_range": "Big Data, ETL y BI",
-    "tagline": "Big Data (4 Vs, Hadoop), OLTP/OLAP, ETL, Normalización vs Estrella y Business Intelligence",
+    "tagline": "Pura teoría y ejercicios visuales sin código: Big Data (4 Vs, Hadoop), OLTP/OLAP, ETL, Normalización, Estrella y BI",
     "description": (
-        "Teoría clara y ejercicios prácticos de modelado y analítica sobre SQLite 3: "
-        "Big Data (4 Vs, Hadoop, HDFS, MapReduce), OLTP vs OLAP, ETL y Data Warehouse/Lake/Mart, "
-        "normalización frente a modelo en estrella/copo de nieve/tabla ancha y Business Intelligence (KPIs, N/D, Null/Blank/Zero y Forecast)."
+        "Curso 100% teórico y visual sin escribir código: domina Big Data (4 Vs, Hadoop, HDFS, MapReduce), "
+        "OLTP vs OLAP, ETL, Data Warehouse/Lake/Mart, normalización visual de tablas (PK/FK), "
+        "Modelo en Estrella/Copo de Nieve/Tabla Ancha y Business Intelligence (KPIs, N/D, Null/Blank/Zero y Forecast)."
     ),
     "lesson_count": len(LESSONS),
     "module_count": len(MODULES),
     "estimated_minutes": sum(int("".join(ch for ch in l["duration"] if ch.isdigit()) or 7) for l in LESSONS),
-    "highlights": ["Big Data y 4 Vs", "Hadoop / HDFS", "OLTP vs OLAP / ETL", "Estrella y Copo de nieve", "Hechos y Dimensiones", "BI, KPIs y Forecast"],
+    "highlights": ["Sin código", "Big Data y 4 Vs", "Hadoop / HDFS", "OLTP vs OLAP / ETL", "Normalización visual", "Estrella y BI / KPIs"],
     "theme": {
         "primary": "#9333EA",
         "primaryDeep": "#7E22CE",
@@ -1139,10 +990,9 @@ COURSE = {
         "cardTint": "#F5EEFF",
         "cardBorder": "#D8B4FE",
     },
-    "demo_filename": "estrella.sql",
+    "demo_filename": "modelo_estrella.txt",
     "demo_code": ADB_DEMO_CODE,
     "playground_files": {},
-    "playground_sqlite": PLAYGROUND_SQLITE,
     "get_curriculum": get_public_curriculum,
     "get_lesson": get_lesson_by_id,
 }
