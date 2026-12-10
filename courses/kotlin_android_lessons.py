@@ -1177,12 +1177,12 @@ s.dispose()
                     ["backStack.add(Destino)", "Abre una nueva pantalla poniéndola encima de la pila"],
                     ["backStack.removeLastOrNull()", "Vuelve a la pantalla anterior quitando la última"],
                     ["NavDisplay(...)", "Observa el backStack y pinta la pantalla que está arriba del todo"],
-                    ["entryProvider = { ruta -> ... }", "Traduce cada destino de la pila a su pantalla usando NavEntry(ruta) { ... }"],
+                    ["entryProvider { entry<Ruta> { ... } }", "Registra cada destino con su pantalla de forma tipada (sin when manual)"],
                 ],
             },
             {
                 "type": "code",
-                "label": "Destinos type-safe + NavDisplay",
+                "label": "Destinos type-safe + NavDisplay con entryProvider",
                 "code": (
                     'sealed interface Ruta\n'
                     'data object Lista : Ruta\n'
@@ -1193,14 +1193,12 @@ s.dispose()
                     '    NavDisplay(\n'
                     '        backStack = backStack,\n'
                     '        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },\n'
-                    '        entryProvider = { ruta ->\n'
-                    '            when (ruta) {\n'
-                    '                is Lista -> NavEntry(ruta) {\n'
-                    '                    Button(onClick = { backStack.add(Detalle(42)) }) { Text("Ver #42") }\n'
-                    '                }\n'
-                    '                is Detalle -> NavEntry(ruta) {\n'
-                    '                    Text("Detalle producto ${ruta.productoId}")\n'
-                    '                }\n'
+                    '        entryProvider = entryProvider {\n'
+                    '            entry<Lista> {\n'
+                    '                Button(onClick = { backStack.add(Detalle(42)) }) { Text("Ver #42") }\n'
+                    '            }\n'
+                    '            entry<Detalle> { ruta ->\n'
+                    '                Text("Detalle producto ${ruta.productoId}")\n'
                     '            }\n'
                     '        }\n'
                     '    )\n'
@@ -1244,7 +1242,7 @@ fun main() {
 }
 ''',
         "hints": [
-            "En entryProvider = { destino -> when (destino) { is Inicio -> NavEntry(destino) { ... }; is DetalleCurso -> NavEntry(destino) { ... } } }.",
+            "Usa entryProvider = entryProvider { entry<Inicio> { ... }; entry<DetalleCurso> { destino -> ... } }.",
             "En el botón Volver de DetalleCurso comprueba if (backStack.size > 1) backStack.removeLastOrNull().",
         ],
         "solution": '''sealed interface Destino
@@ -1256,22 +1254,20 @@ fun AppCursosNav(backStack: MutableList<Destino>) {
     NavDisplay(
         backStack = backStack,
         onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-        entryProvider = { destino ->
-            when (destino) {
-                is Inicio -> NavEntry(destino) {
-                    Column {
-                        Text("Cursos")
-                        Button(onClick = { backStack.add(DetalleCurso(7, "Compose")) }) {
-                            Text("Abrir Compose")
-                        }
+        entryProvider = entryProvider {
+            entry<Inicio> {
+                Column {
+                    Text("Cursos")
+                    Button(onClick = { backStack.add(DetalleCurso(7, "Compose")) }) {
+                        Text("Abrir Compose")
                     }
                 }
-                is DetalleCurso -> NavEntry(destino) {
-                    Column {
-                        Text("Curso #${destino.id}: ${destino.titulo}")
-                        Button(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
-                            Text("Volver")
-                        }
+            }
+            entry<DetalleCurso> { destino ->
+                Column {
+                    Text("Curso #${destino.id}: ${destino.titulo}")
+                    Button(onClick = { if (backStack.size > 1) backStack.removeLastOrNull() }) {
+                        Text("Volver")
                     }
                 }
             }
