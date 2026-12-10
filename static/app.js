@@ -697,16 +697,20 @@ for paso, tema in enumerate(ruta, start=1):
         let last = 0;
         let m;
         INLINE_CODE_RE.lastIndex = 0;
+        const applyEmphasis = (txt) =>
+          escapeHtml(txt)
+            .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/(^|[^*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\*)/g, "$1<em>$2</em>");
         while ((m = INLINE_CODE_RE.exec(part)) !== null) {
           const before = part.slice(Math.max(0, m.index - 8), m.index);
           if (before.includes("://") || before.endsWith("/") || before.endsWith("http:")) {
             continue;
           }
-          if (m.index > last) out += escapeHtml(part.slice(last, m.index));
+          if (m.index > last) out += applyEmphasis(part.slice(last, m.index));
           out += `<code class="inline-code">${escapeHtml(m[0])}</code>`;
           last = INLINE_CODE_RE.lastIndex;
         }
-        if (last < part.length) out += escapeHtml(part.slice(last));
+        if (last < part.length) out += applyEmphasis(part.slice(last));
         return out;
       })
       .join("");
@@ -3592,7 +3596,7 @@ for paso, tema in enumerate(ruta, start=1):
           const tr = document.createElement("tr");
           for (const cell of r) {
             const td = document.createElement("td");
-            td.textContent = cell;
+            td.innerHTML = formatRichText(cell);
             tr.appendChild(td);
           }
           tbody.appendChild(tr);
