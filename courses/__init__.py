@@ -8,6 +8,7 @@ Para añadir un lenguaje nuevo en el futuro:
 
 from __future__ import annotations
 
+from courses.adb_course import COURSE as ADB_COURSE
 from courses.al_course import COURSE as AL_COURSE
 from courses.csharp_course import COURSE as CSHARP_COURSE
 from courses.kotlin_course import COURSE as KOTLIN_COURSE
@@ -16,7 +17,7 @@ from courses.sql_course import COURSE as SQL_COURSE
 from courses.vb_course import COURSE as VB_COURSE
 from courses.wpf_course import COURSE as WPF_COURSE
 
-COURSES = [PYTHON_COURSE, CSHARP_COURSE, WPF_COURSE, KOTLIN_COURSE, VB_COURSE, AL_COURSE, SQL_COURSE]
+COURSES = [PYTHON_COURSE, CSHARP_COURSE, WPF_COURSE, KOTLIN_COURSE, VB_COURSE, AL_COURSE, SQL_COURSE, ADB_COURSE]
 COURSES_BY_ID = {c["id"]: c for c in COURSES}
 
 

@@ -7,7 +7,6 @@ GROUP BY, HAVING, INNER/LEFT JOIN, subconsultas, CTE WITH, DML y DDL.
 
 from __future__ import annotations
 
-from courses.sql_ampliacion_lessons import AMPLIACION_LESSONS, AMPLIACION_MODULE
 from courses.sql_runner import render_sqlite_sql_preview
 
 SQL_DEMO_CODE = r'''SELECT c.nombre,
@@ -1253,20 +1252,7 @@ CHEATSHEET = [
             {"label": "CREATE TABLE con CHECK", "code": "CREATE TABLE cupones (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    codigo TEXT NOT NULL UNIQUE,\n    descuento INTEGER NOT NULL CHECK (descuento BETWEEN 1 AND 50)\n);"},
         ],
     },
-    {
-        "category": "Ampliación BD: ETL, Estrella y BI",
-        "items": [
-            {"label": "Limpiar blancos (Blank vs NULL)", "code": "SELECT AVG(CAST(NULLIF(TRIM(nota_texto), '') AS REAL)) FROM encuestas_raw;"},
-            {"label": "Evitar división por 0 (N/D)", "code": "CASE WHEN pedidos = 0 THEN 'N/D' ELSE ROUND(ingresos * 1.0 / pedidos, 2) END"},
-            {"label": "Cargar dimensión sin duplicados", "code": "INSERT INTO dim_clientes\nSELECT DISTINCT cliente_id, cliente_nombre, cliente_ciudad FROM ventas_planas;"},
-        ],
-    },
 ]
-
-MODULES.append(AMPLIACION_MODULE)
-LESSONS.extend(AMPLIACION_LESSONS)
-for _idx, _lesson in enumerate(LESSONS, start=1):
-    _lesson["index"] = _idx
 
 _PUBLIC_CACHE: dict | None = None
 
@@ -1319,16 +1305,16 @@ COURSE = {
     "status": "available",
     "runtime": "SQLite 3 real en local",
     "level_range": "De cero a analítica",
-    "tagline": "SELECT, filtros, GROUP BY, JOIN, CTE, DML, Big Data, OLAP/ETL, Estrella y BI",
+    "tagline": "SELECT, filtros, GROUP BY, HAVING, JOIN, CTE, DML y diseño de tablas",
     "description": (
         "Domina SQL practicando contra bases SQLite 3 reales en tu equipo sin configurar servidores: "
-        "consultas, filtros, agregaciones, GROUP BY/HAVING, INNER/LEFT JOIN, CTE WITH, DML/DDL "
-        "y Ampliación de Bases de Datos (Big Data, OLTP/OLAP, ETL, normalización/modelo en estrella y BI/KPIs)."
+        "consultas, filtros, agregaciones, GROUP BY/HAVING, INNER y LEFT JOIN, subconsultas, CTE WITH, "
+        "modificación de datos y diseño de tablas con restricciones."
     ),
     "lesson_count": len(LESSONS),
     "module_count": len(MODULES),
     "estimated_minutes": sum(int("".join(ch for ch in l["duration"] if ch.isdigit()) or 6) for l in LESSONS),
-    "highlights": ["SELECT y WHERE", "GROUP BY / JOIN", "CTE y DDL", "Big Data / Hadoop", "OLTP vs OLAP / ETL", "Estrella y BI / KPIs"],
+    "highlights": ["SELECT y WHERE", "GROUP BY / HAVING", "INNER y LEFT JOIN", "Subconsultas y CTE", "INSERT / UPDATE", "CREATE TABLE"],
     "theme": {
         "primary": "#0D9488",
         "primaryDeep": "#0F766E",

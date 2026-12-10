@@ -802,6 +802,7 @@ RUNNERS = {
     "vb": _run_vb,
     "al": _run_al,
     "sql": _run_sql,
+    "adb": _run_sql,
 }
 
 MIME_TYPES = {

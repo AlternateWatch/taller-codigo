@@ -1095,6 +1095,8 @@ for paso, tema in enumerate(ruta, start=1):
         ? "Domina AL para Business Central"
         : lang.id === "sql"
         ? "Domina SQL con SQLite real"
+        : lang.id === "adb"
+        ? "Ampliación de Bases de Datos: Big Data, ETL y BI"
         : `Aprende ${lang.name} escribiendo código real`;
     if (lang.description) el.heroLead.textContent = lang.description;
     if (el.heroDemoTermLabel) {
@@ -1117,6 +1119,8 @@ for paso, tema in enumerate(ruta, start=1):
           ? "Experimenta con AL en local: Record sobre bc_sandbox.db (Customer e Item), vista previa visual de page, eventos y HttpClient local."
           : lang.id === "sql"
           ? "Experimenta con SQL real sobre SQLite 3 (empresa.db: clientes, productos, pedidos, empleados) con JOIN, CTE, ventanas y DDL."
+          : lang.id === "adb"
+          ? "Practica modelado en estrella (dim_clientes, dim_productos, hechos_ventas), ETL y calidad de datos BI en SQLite 3."
           : "Experimenta con Python 3, archivos de prueba (notas.txt, ventas.csv) y la API REST local.";
     }
     el.heroDemoOutput.hidden = false;
@@ -4988,7 +4992,7 @@ for paso, tema in enumerate(ruta, start=1):
         bg: "#b45309",
         fg: "#fef3c7",
         title: "Abrir reto aleatorio",
-        sub: "Elige una lección pendiente al azar entre los 7 cursos",
+        sub: "Elige una lección pendiente al azar entre los 8 cursos",
         run: () => {
           closeAllModals();
           launchRandomChallenge("all");
