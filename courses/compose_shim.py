@@ -794,6 +794,11 @@ fun entryProvider(builder: EntryProviderBuilder.() -> Unit): (Any) -> NavEntry<A
     EntryProviderBuilder().apply(builder).build()
 
 @Composable
+fun rememberNavBackStack(vararg elements: NavKey): MutableList<NavKey> =
+    remember { elements.toMutableList() }
+
+@JvmName("rememberNavBackStackTyped")
+@Composable
 fun <T : NavKey> rememberNavBackStack(vararg elements: T): MutableList<T> =
     remember { elements.toMutableList() }
 
