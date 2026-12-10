@@ -3808,14 +3808,28 @@ for paso, tema in enumerate(ruta, start=1):
         htr.appendChild(th);
       }
       thead.appendChild(htr);
+      // Detecta valores repetidos por columna para resaltar visualmente la redundancia
+      const srcRows = ex.source_table.rows || [];
+      const colCounts = (ex.source_table.headers || []).map((_, ci) => {
+        const counts = new Map();
+        for (const r of srcRows) {
+          const val = String(r[ci] ?? "");
+          counts.set(val, (counts.get(val) || 0) + 1);
+        }
+        return counts;
+      });
       const tbody = document.createElement("tbody");
-      for (const row of ex.source_table.rows || []) {
+      for (const row of srcRows) {
         const tr = document.createElement("tr");
-        for (const cell of row) {
+        row.forEach((cell, ci) => {
           const td = document.createElement("td");
           td.textContent = cell;
+          if (ex.kind === "table_normalize" && colCounts[ci] && (colCounts[ci].get(String(cell ?? "")) || 0) > 1) {
+            td.classList.add("is-dup");
+            td.title = "Dato repetido (redundancia)";
+          }
           tr.appendChild(td);
-        }
+        });
         tbody.appendChild(tr);
       }
       tbl.append(thead, tbody);
@@ -3824,10 +3838,7 @@ for paso, tema in enumerate(ruta, start=1):
       host.appendChild(card);
     }
 
-    const list = document.createElement("div");
-    list.className = "nocode-items";
     const fields = ex.fields || [];
-
     const syncState = () => {
       const serialized = JSON.stringify(saved);
       el.codeEditor.value = serialized;
@@ -3838,10 +3849,248 @@ for paso, tema in enumerate(ruta, start=1):
       updateModifiedDot();
     };
 
+    // --- WORKSTATION VISUAL ARRASTRABLE PARA NORMALIZACIÓN / ESTRELLA ---
+    if (ex.kind === "table_normalize" && fields.length >= 2) {
+      const tableField = fields[0];
+      const roleField = fields[1];
+      const tableNames = tableField.options || [];
+      const roleOptions = roleField.options || [];
+      const items = ex.items || [];
+      let selectedItemId = null;
+      let draggedItemId = null;
+
+      const shortRole = (opt) => {
+        if (opt.startsWith("PK")) return "PK";
+        if (opt.startsWith("FK")) return opt.includes("N:1") ? "FK (N:1)" : "FK";
+        if (opt.startsWith("Medida")) return "Medida";
+        if (opt.startsWith("Atributo de Dim")) return "Dimensión";
+        return opt;
+      };
+      const roleClass = (opt) => {
+        if (opt.startsWith("PK")) return "is-pk";
+        if (opt.startsWith("FK")) return "is-fk";
+        if (opt.startsWith("Medida")) return "is-measure";
+        return "is-attr";
+      };
+
+      const guideBar = document.createElement("div");
+      guideBar.className = "er-guide-bar";
+      const guideTxt = document.createElement("span");
+      guideTxt.textContent = "Arrastra cada campo a su tabla (o haz clic en un campo y luego en una tabla) y pulsa su rol.";
+      const progressPill = document.createElement("span");
+      progressPill.className = "er-progress-pill";
+      guideBar.append(guideTxt, progressPill);
+      host.appendChild(guideBar);
+
+      const poolBox = document.createElement("div");
+      poolBox.className = "er-pool";
+      const poolTitle = document.createElement("div");
+      poolTitle.className = "er-pool-title";
+      poolTitle.textContent = "Campos sin asignar";
+      const poolList = document.createElement("div");
+      poolList.className = "er-pool-chips";
+      poolBox.append(poolTitle, poolList);
+      host.appendChild(poolBox);
+
+      const canvas = document.createElement("div");
+      canvas.className = "er-canvas";
+      host.appendChild(canvas);
+
+      const assignToTable = (itemId, targetTable) => {
+        if (!itemId) return;
+        if (!saved[itemId] || typeof saved[itemId] !== "object") saved[itemId] = {};
+        if (targetTable) {
+          saved[itemId][tableField.key] = targetTable;
+        } else {
+          delete saved[itemId][tableField.key];
+          delete saved[itemId][roleField.key];
+        }
+        selectedItemId = null;
+        syncState();
+        drawBoard();
+      };
+
+      poolBox.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        poolBox.classList.add("is-dragover");
+      });
+      poolBox.addEventListener("dragleave", () => poolBox.classList.remove("is-dragover"));
+      poolBox.addEventListener("drop", (e) => {
+        e.preventDefault();
+        poolBox.classList.remove("is-dragover");
+        const id = e.dataTransfer?.getData("text/plain") || draggedItemId;
+        if (id) assignToTable(id, "");
+      });
+
+      function drawBoard() {
+        poolList.innerHTML = "";
+        canvas.innerHTML = "";
+
+        let placedCount = 0;
+        let readyCount = 0;
+        for (const it of items) {
+          const st = saved[it.id] || {};
+          if (st[tableField.key]) placedCount++;
+          if (st[tableField.key] && st[roleField.key]) readyCount++;
+        }
+        progressPill.textContent = `${readyCount} / ${items.length} completos`;
+        progressPill.classList.toggle("is-complete", readyCount === items.length);
+
+        const unassigned = items.filter((it) => !(saved[it.id] && saved[it.id][tableField.key]));
+        if (unassigned.length === 0) {
+          const doneMsg = document.createElement("span");
+          doneMsg.className = "er-pool-empty";
+          doneMsg.textContent = "Todos los campos están colocados en tablas. Revisa sus roles (PK/FK/Atributo) y pulsa «Corregir ejercicio».";
+          poolList.appendChild(doneMsg);
+        } else {
+          for (const it of unassigned) {
+            const chip = document.createElement("div");
+            chip.className = "er-chip";
+            chip.draggable = true;
+            chip.dataset.itemId = it.id;
+            chip.dataset.itemLabel = it.label;
+            if (selectedItemId === it.id) chip.classList.add("is-selected");
+            chip.title = it.hint || "Arrastra este campo a una tabla";
+            chip.innerHTML = `<span class="er-grip" aria-hidden="true">⋮⋮</span><div class="er-chip-text"><strong>${escapeHtml(it.label)}</strong>${it.hint ? `<span>${escapeHtml(it.hint)}</span>` : ""}</div>`;
+            chip.addEventListener("dragstart", (e) => {
+              draggedItemId = it.id;
+              chip.classList.add("is-dragging");
+              e.dataTransfer?.setData("text/plain", it.id);
+            });
+            chip.addEventListener("dragend", () => {
+              draggedItemId = null;
+              chip.classList.remove("is-dragging");
+            });
+            chip.addEventListener("click", () => {
+              selectedItemId = selectedItemId === it.id ? null : it.id;
+              drawBoard();
+            });
+            poolList.appendChild(chip);
+          }
+        }
+
+        for (const tName of tableNames) {
+          const isFact = /hechos/i.test(tName);
+          const isBridge = /intermedia|matr[ií]culas/i.test(tName);
+          const card = document.createElement("div");
+          card.className = "er-table-card";
+          if (isFact) card.classList.add("is-fact");
+          else if (isBridge) card.classList.add("is-bridge");
+          if (selectedItemId) card.classList.add("is-targetable");
+
+          const assignedHere = items.filter((it) => saved[it.id] && saved[it.id][tableField.key] === tName);
+
+          const hdr = document.createElement("div");
+          hdr.className = "er-table-head";
+          const tagText = isFact ? "★ Hechos (N:1)" : isBridge ? "⇄ Tabla N:M" : /^Dim_/i.test(tName) ? "◆ Dimensión (1)" : "▤ Entidad";
+          hdr.innerHTML = `<div class="er-table-title-wrap"><span class="er-table-tag">${tagText}</span><strong>${escapeHtml(tName)}</strong></div><span class="er-table-count">${assignedHere.length}</span>`;
+          card.appendChild(hdr);
+
+          const body = document.createElement("div");
+          body.className = "er-table-body";
+          if (assignedHere.length === 0) {
+            const ph = document.createElement("div");
+            ph.className = "er-drop-placeholder";
+            ph.textContent = selectedItemId ? "Haz clic aquí para colocar el campo seleccionado" : "Suelta aquí sus campos";
+            body.appendChild(ph);
+          } else {
+            for (const it of assignedHere) {
+              const curRole = (saved[it.id] && saved[it.id][roleField.key]) || "";
+              const row = document.createElement("div");
+              row.className = "er-placed-row";
+              row.draggable = true;
+              row.dataset.itemId = it.id;
+              row.dataset.itemLabel = it.label;
+
+              row.addEventListener("dragstart", (e) => {
+                draggedItemId = it.id;
+                row.classList.add("is-dragging");
+                e.dataTransfer?.setData("text/plain", it.id);
+              });
+              row.addEventListener("dragend", () => {
+                draggedItemId = null;
+                row.classList.remove("is-dragging");
+              });
+
+              const rTop = document.createElement("div");
+              rTop.className = "er-placed-top";
+              const rName = document.createElement("span");
+              rName.className = "er-placed-name";
+              rName.innerHTML = `<span class="er-grip" aria-hidden="true">⋮⋮</span> ${escapeHtml(it.label)}`;
+              const rActions = document.createElement("div");
+              rActions.className = "er-placed-actions";
+              const rStatus = document.createElement("span");
+              rStatus.className = "nocode-item-status";
+              const rmBtn = document.createElement("button");
+              rmBtn.type = "button";
+              rmBtn.className = "er-remove-btn";
+              rmBtn.title = "Devolver a campos sin asignar";
+              rmBtn.textContent = "×";
+              rmBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                assignToTable(it.id, "");
+              });
+              rActions.append(rStatus, rmBtn);
+              rTop.append(rName, rActions);
+              row.appendChild(rTop);
+
+              const pills = document.createElement("div");
+              pills.className = "er-role-pills";
+              for (const optVal of roleOptions) {
+                const pBtn = document.createElement("button");
+                pBtn.type = "button";
+                pBtn.className = `er-role-pill ${roleClass(optVal)}`;
+                if (curRole === optVal) pBtn.classList.add("is-active");
+                pBtn.textContent = shortRole(optVal);
+                pBtn.title = optVal;
+                pBtn.addEventListener("click", (e) => {
+                  e.stopPropagation();
+                  if (!saved[it.id] || typeof saved[it.id] !== "object") saved[it.id] = {};
+                  saved[it.id][roleField.key] = optVal;
+                  syncState();
+                  drawBoard();
+                });
+                pills.appendChild(pBtn);
+              }
+              row.appendChild(pills);
+              body.appendChild(row);
+            }
+          }
+          card.appendChild(body);
+
+          card.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            card.classList.add("is-dragover");
+          });
+          card.addEventListener("dragleave", (e) => {
+            if (!card.contains(e.relatedTarget)) card.classList.remove("is-dragover");
+          });
+          card.addEventListener("drop", (e) => {
+            e.preventDefault();
+            card.classList.remove("is-dragover");
+            const id = e.dataTransfer?.getData("text/plain") || draggedItemId;
+            if (id) assignToTable(id, tName);
+          });
+          card.addEventListener("click", () => {
+            if (selectedItemId) assignToTable(selectedItemId, tName);
+          });
+
+          canvas.appendChild(card);
+        }
+      }
+
+      drawBoard();
+      return;
+    }
+
+    const list = document.createElement("div");
+    list.className = "nocode-items";
+
     for (const item of ex.items || []) {
       const rowEl = document.createElement("div");
       rowEl.className = "nocode-item";
       rowEl.dataset.itemId = item.id;
+      rowEl.dataset.itemLabel = item.label;
 
       const top = document.createElement("div");
       top.className = "nocode-item-top";
@@ -3900,14 +4149,18 @@ for paso, tema in enumerate(ruta, start=1):
   function applyNoCodeFeedback(tests) {
     const host = el.nocodeShell;
     if (!host || !Array.isArray(tests)) return;
-    const rows = Array.from(host.querySelectorAll(".nocode-item"));
-    rows.forEach((rowEl, idx) => {
-      const t = tests[idx];
+    const byLabel = new Map();
+    for (const t of tests) {
+      byLabel.set(t.name, t);
+    }
+    const nodes = Array.from(host.querySelectorAll(".nocode-item, .er-placed-row, .er-chip"));
+    nodes.forEach((node) => {
+      const t = byLabel.get(node.dataset.itemLabel);
       if (!t) return;
-      rowEl.classList.toggle("is-correct", Boolean(t.passed));
-      rowEl.classList.toggle("is-wrong", !t.passed);
-      const st = rowEl.querySelector(".nocode-item-status");
-      if (st) st.textContent = t.passed ? "✓ Correcto" : "✕ Revisar";
+      node.classList.toggle("is-correct", Boolean(t.passed));
+      node.classList.toggle("is-wrong", !t.passed);
+      const st = node.querySelector(".nocode-item-status");
+      if (st) st.textContent = t.passed ? "✓" : "✕";
     });
   }
 

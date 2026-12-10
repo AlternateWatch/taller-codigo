@@ -2903,6 +2903,287 @@ summary:focus-visible,
 .nocode-item.is-correct .nocode-item-status { color: #16a34a; }
 .nocode-item.is-wrong .nocode-item-status { color: #dc2626; }
 
+/* Workstation visual ER arrastrable (Normalización / Estrella) */
+.nocode-table td.is-dup {
+  background: rgba(245, 158, 11, 0.14);
+  color: inherit;
+  font-weight: 600;
+}
+.er-guide-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink-muted, #64748b);
+}
+.er-progress-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface-3, #e2e8f0);
+  color: var(--ink);
+}
+.er-progress-pill.is-complete {
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+}
+.er-pool {
+  border: 1.5px dashed var(--border-strong, #cbd5e1);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2, #f8fafc);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.er-pool.is-dragover {
+  border-color: #9333ea;
+  background: rgba(147, 51, 234, 0.08);
+}
+.er-pool-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted, #64748b);
+  margin-bottom: 8px;
+}
+.er-pool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.er-pool-empty {
+  font-size: 12.5px;
+  color: #16a34a;
+  font-weight: 600;
+}
+.er-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--surface, #ffffff);
+  cursor: grab;
+  user-select: none;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.er-chip:hover {
+  border-color: #9333ea;
+  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.12);
+}
+.er-chip.is-selected {
+  border-color: #9333ea;
+  box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.28);
+}
+.er-chip.is-dragging {
+  opacity: 0.5;
+}
+.er-chip.is-wrong {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+.er-grip {
+  color: var(--ink-muted, #94a3b8);
+  font-weight: 700;
+  letter-spacing: -1px;
+  cursor: grab;
+}
+.er-chip-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.er-chip-text strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.er-chip-text span {
+  font-size: 11px;
+  color: var(--ink-muted, #64748b);
+}
+.er-canvas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.er-table-card {
+  border: 1.5px solid var(--border-strong, #cbd5e1);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+.er-table-card.is-targetable {
+  cursor: pointer;
+  border-style: dashed;
+  border-color: #9333ea;
+}
+.er-table-card.is-dragover {
+  border-color: #9333ea;
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.22);
+  transform: translateY(-1px);
+}
+.er-table-head {
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1e3a8a;
+  color: #ffffff;
+}
+.er-table-card.is-fact .er-table-head {
+  background: #7e22ce;
+}
+.er-table-card.is-bridge .er-table-head {
+  background: #0f766e;
+}
+.er-table-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.er-table-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+.er-table-head strong {
+  font-size: 13.5px;
+}
+.er-table-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.er-table-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 92px;
+}
+.er-drop-placeholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-muted, #94a3b8);
+  border: 1px dashed var(--border, #cbd5e1);
+  border-radius: 8px;
+  padding: 14px 10px;
+}
+.er-placed-row {
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 8px;
+  padding: 8px 9px;
+  background: var(--surface-2, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: grab;
+}
+.er-placed-row.is-correct {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.09);
+}
+.er-placed-row.is-wrong {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+.er-placed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.er-placed-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.er-placed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.er-placed-row.is-correct .nocode-item-status { color: #16a34a; }
+.er-placed-row.is-wrong .nocode-item-status { color: #dc2626; }
+.er-remove-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted, #64748b);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.er-remove-btn:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+.er-role-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.er-role-pill {
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: var(--ink-muted, #475569);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.er-role-pill:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.er-role-pill.is-active.is-pk {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #111827;
+}
+.er-role-pill.is-active.is-fk {
+  background: #6366f1;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+.er-role-pill.is-active.is-measure {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+}
+.er-role-pill.is-active.is-attr {
+  background: #475569;
+  border-color: #334155;
+  color: #ffffff;
+}
+
 /* Action Bar */
 .action-bar {
   background: var(--paper);
