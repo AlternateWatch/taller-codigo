@@ -2789,18 +2789,18 @@ summary:focus-visible,
   color: var(--ink-muted, #64748b);
 }
 .nocode-table-card {
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--surface-2, #f8fafc);
+  background: var(--paper);
 }
 .nocode-table-caption {
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--ink-muted, #475569);
-  border-bottom: 1px solid var(--border, #e2e8f0);
-  background: var(--surface-3, #f1f5f9);
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
 }
 .nocode-table-scroll {
   overflow-x: auto;
@@ -2820,7 +2820,7 @@ summary:focus-visible,
 .nocode-table th {
   font-weight: 700;
   color: var(--ink);
-  background: var(--surface-2, #f8fafc);
+  background: var(--surface-subtle);
 }
 .nocode-table tbody tr:last-child td {
   border-bottom: none;
@@ -2831,10 +2831,10 @@ summary:focus-visible,
   gap: 10px;
 }
 .nocode-item {
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
-  background: var(--surface-2, #f8fafc);
+  background: var(--paper);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2893,8 +2893,12 @@ summary:focus-visible,
   cursor: pointer;
 }
 .nocode-select:focus {
-  outline: 2px solid var(--brand, #9333ea);
+  outline: 2px solid var(--lang-primary);
   outline-offset: 1px;
+}
+.nocode-select option {
+  background: var(--surface);
+  color: var(--ink);
 }
 .nocode-item-status {
   font-size: 12px;
@@ -2923,18 +2927,18 @@ summary:focus-visible,
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  background: var(--surface-3, #e2e8f0);
+  background: var(--surface-subtle);
   color: var(--ink);
 }
 .er-progress-pill.is-complete {
-  background: rgba(22, 163, 74, 0.16);
-  color: #15803d;
+  background: var(--pine-soft);
+  color: var(--pine);
 }
 .er-pool {
-  border: 1.5px dashed var(--border-strong, #cbd5e1);
+  border: 1.5px dashed var(--border-strong);
   border-radius: 12px;
   padding: 10px 12px;
-  background: var(--surface-2, #f8fafc);
+  background: var(--paper);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .er-pool.is-dragover {
@@ -3091,10 +3095,10 @@ summary:focus-visible,
   padding: 14px 10px;
 }
 .er-placed-row {
-  border: 1px solid var(--border, #e2e8f0);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 9px;
-  background: var(--surface-2, #f8fafc);
+  background: var(--paper);
   display: flex;
   flex-direction: column;
   gap: 6px;
