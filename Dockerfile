@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3 python3-minimal python3-pymysql openjdk-21-jre-headless curl unzip ca-certificates \
+    python3 python3-minimal python3-pymysql python3-cryptography openjdk-21-jre-headless curl unzip ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Instalar Kotlin compiler + kotlinx-coroutines en /opt/kotlinc
