@@ -282,6 +282,7 @@ for paso, tema in enumerate(ruta, start=1):
     soundIconOn: document.getElementById("soundIconOn"),
     soundIconOff: document.getElementById("soundIconOff"),
     themeToggleBtn: document.getElementById("themeToggleBtn"),
+    themePopover: document.getElementById("themePopover"),
     themeIconMoon: document.getElementById("themeIconMoon"),
     themeIconSun: document.getElementById("themeIconSun"),
     menuToggle: document.getElementById("menuToggle"),
@@ -798,7 +799,7 @@ for paso, tema in enumerate(ruta, start=1):
         if (d.flashcards && typeof d.flashcards === "object") state.flashcards = d.flashcards;
         if (typeof d.flashcardsReviewed === "number") state.flashcardsReviewed = d.flashcardsReviewed;
         if (typeof d.sqlQueriesRun === "number") state.sqlQueriesRun = d.sqlQueriesRun;
-        if (d.theme === "dark" || d.theme === "light") state.theme = d.theme;
+        if (["light", "sepia", "dark", "midnight", "forest"].includes(d.theme)) state.theme = d.theme;
         if (typeof d.fontSize === "number") state.fontSize = Math.min(18, Math.max(11.5, d.fontSize));
         if (typeof d.splitRatio === "number") state.splitRatio = Math.min(66, Math.max(30, d.splitRatio));
         if (typeof d.focusMode === "boolean") state.focusMode = d.focusMode;
@@ -816,7 +817,7 @@ for paso, tema in enumerate(ruta, start=1):
           if (typeof d.playgroundCode === "string") py.playgroundCode = d.playgroundCode;
           state.byLang.python = py;
           if (Array.isArray(d.activeDays)) state.activeDays = d.activeDays;
-          if (d.theme === "dark" || d.theme === "light") state.theme = d.theme;
+          if (["light", "sepia", "dark", "midnight", "forest"].includes(d.theme)) state.theme = d.theme;
           if (typeof d.fontSize === "number") state.fontSize = Math.min(18, Math.max(11.5, d.fontSize));
           if (typeof d.splitRatio === "number") state.splitRatio = Math.min(66, Math.max(30, d.splitRatio));
           if (typeof d.focusMode === "boolean") state.focusMode = d.focusMode;
@@ -1047,10 +1048,20 @@ for paso, tema in enumerate(ruta, start=1):
   // ==========================================================================
   // Preferencias globales y tema cromático del lenguaje activo
   // ==========================================================================
+  const DARK_SKINS = new Set(["dark", "midnight", "forest"]);
+
   function applyPreferences() {
-    document.documentElement.setAttribute("data-theme", state.theme);
-    el.themeIconMoon.hidden = state.theme === "dark";
-    el.themeIconSun.hidden = state.theme !== "dark";
+    const skin = ["light", "sepia", "dark", "midnight", "forest"].includes(state.theme) ? state.theme : "light";
+    const isDark = DARK_SKINS.has(skin);
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    document.documentElement.setAttribute("data-skin", skin);
+    el.themeIconMoon.hidden = isDark;
+    el.themeIconSun.hidden = !isDark;
+    if (el.themePopover) {
+      for (const btn of el.themePopover.querySelectorAll("[data-skin-pick]")) {
+        btn.classList.toggle("is-active", btn.dataset.skinPick === skin);
+      }
+    }
     if (el.soundIconOn && el.soundIconOff && el.soundToggleBtn) {
       el.soundIconOn.hidden = !state.soundEnabled;
       el.soundIconOff.hidden = state.soundEnabled;
@@ -7180,11 +7191,35 @@ for paso, tema in enumerate(ruta, start=1):
       renderSidebar();
     });
 
-    el.themeToggleBtn.addEventListener("click", () => {
-      state.theme = state.theme === "light" ? "dark" : "light";
-      applyPreferences();
-      saveStorage();
+    el.themeToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!el.themePopover) {
+        state.theme = state.theme === "light" ? "dark" : "light";
+        applyPreferences();
+        saveStorage();
+        return;
+      }
+      const nextOpen = el.themePopover.hidden;
+      el.themePopover.hidden = !nextOpen;
+      el.themeToggleBtn.setAttribute("aria-expanded", String(nextOpen));
     });
+    if (el.themePopover) {
+      el.themePopover.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-skin-pick]");
+        if (!btn) return;
+        state.theme = btn.dataset.skinPick;
+        applyPreferences();
+        saveStorage();
+        el.themePopover.hidden = true;
+        el.themeToggleBtn.setAttribute("aria-expanded", "false");
+      });
+      document.addEventListener("click", (e) => {
+        if (!el.themePopover.hidden && !e.target.closest(".theme-wrap")) {
+          el.themePopover.hidden = true;
+          el.themeToggleBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
 
     el.cheatsheetBtn.addEventListener("click", openCheatsheet);
     el.closeCheatsheetBtn.addEventListener("click", closeCheatsheet);
